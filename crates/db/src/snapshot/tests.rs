@@ -245,3 +245,45 @@ fn analysis_text_gives_the_result_hash_and_the_same_snapshot() {
     assert_eq!(fs.get(&dir.join("snapshot.json")), plain);
     assert_eq!(plain, Some(encode(&p, 5, inputs).unwrap().into_bytes()));
 }
+
+#[test]
+fn restore_with_no_new_type_inputs_checks_the_count_and_the_prefix() {
+    let p = seeded();
+    let text = encode(&p, 0, None).unwrap();
+    let snap = decode(text.as_bytes(), &ExtMap::default()).unwrap();
+    let held = u64::try_from(p.types().store().len()).unwrap();
+    assert_eq!(snap.types, held);
+    assert_eq!(snap.type_inputs.as_slice(), p.types().inputs());
+    // The snapshot adds no type input, and the number of types differs.
+    let mut more = snap.clone();
+    more.types = held + 1;
+    let mut target = seeded();
+    assert_eq!(
+        more.restore(&mut target),
+        Err(SnapshotError::Types {
+            have: held,
+            want: held + 1
+        })
+    );
+    assert_eq!(target.state_hash(), p.state_hash(), "no change");
+    assert_eq!(target.types(), p.types(), "no change of the types");
+    // The program holds a type input that the snapshot does not hold.
+    if !p.types().inputs().is_empty() {
+        let mut fewer = snap.clone();
+        fewer.type_inputs.clear();
+        let mut target = seeded();
+        assert_eq!(
+            fewer.restore(&mut target),
+            Err(SnapshotError::Types {
+                have: held,
+                want: held
+            })
+        );
+        assert_eq!(target.types(), p.types(), "no change of the types");
+    }
+    // The same inputs and the same number of types: the types do not change.
+    let mut same = seeded();
+    snap.restore(&mut same).unwrap();
+    assert_eq!(same.types(), p.types());
+    assert_eq!(same.state_hash(), p.state_hash());
+}
