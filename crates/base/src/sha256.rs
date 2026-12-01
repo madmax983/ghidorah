@@ -161,18 +161,47 @@ impl Sha256 {
     }
 }
 
+// The four functions below nest the rotates. The rotates of one function then use one
+// register: ror(ror(ror(x, p) ^ x, q) ^ x, r) = ror(x, p+q+r) ^ ror(x, q+r) ^ ror(x, r).
+// Each function gives the same value as its form in FIPS 180-4, Section 4.1.2.
+
+/// The function Σ0 of FIPS 180-4: ror(x, 2) ^ ror(x, 13) ^ ror(x, 22).
+const fn big_sigma0(x: u32) -> u32 {
+    ((x.rotate_right(9) ^ x).rotate_right(11) ^ x).rotate_right(2)
+}
+
+/// The function Σ1 of FIPS 180-4: ror(x, 6) ^ ror(x, 11) ^ ror(x, 25).
+const fn big_sigma1(x: u32) -> u32 {
+    ((x.rotate_right(14) ^ x).rotate_right(5) ^ x).rotate_right(6)
+}
+
+/// The function σ0 of FIPS 180-4: ror(x, 7) ^ ror(x, 18) ^ (x >> 3).
+const fn small_sigma0(x: u32) -> u32 {
+    (x.rotate_right(11) ^ x).rotate_right(7) ^ (x >> 3)
+}
+
+/// The function σ1 of FIPS 180-4: ror(x, 17) ^ ror(x, 19) ^ (x >> 10).
+const fn small_sigma1(x: u32) -> u32 {
+    (x.rotate_right(2) ^ x).rotate_right(17) ^ (x >> 10)
+}
+
 /// Runs one round of FIPS 180-4, Section 6.2.2, step 3.
 ///
 /// The caller turns the names of the eight working variables by one place for each round.
 /// Then no round moves the six variables that it does not change.
 /// The forms of Ch and Maj give the same values as the forms of FIPS 180-4, Section 4.1.2.
+///
+/// Maj(a, b, c) is b ^ ((a ^ b) & (b ^ c)). `$bc` holds b ^ c at the start of the round.
+/// The round puts a ^ b in `$bc`. That value is b ^ c of the next round.
 macro_rules! round {
-    ($a:ident, $b:ident, $c:ident, $d:ident, $e:ident, $f:ident, $g:ident, $h:ident, $kw:expr) => {
-        let s1 = $e.rotate_right(6) ^ $e.rotate_right(11) ^ $e.rotate_right(25);
+    ($a:ident, $b:ident, $c:ident, $d:ident, $e:ident, $f:ident, $g:ident, $h:ident, $bc:ident, $kw:expr) => {
+        let s1 = big_sigma1($e);
         let ch = $g ^ ($e & ($f ^ $g));
         let t1 = $h.wrapping_add(s1).wrapping_add(ch).wrapping_add($kw);
-        let s0 = $a.rotate_right(2) ^ $a.rotate_right(13) ^ $a.rotate_right(22);
-        let maj = ($a & $b) | ($c & ($a | $b));
+        let s0 = big_sigma0($a);
+        let ab = $a ^ $b;
+        let maj = (ab & $bc) ^ $b;
+        $bc = ab;
         $d = $d.wrapping_add(t1);
         $h = t1.wrapping_add(s0.wrapping_add(maj));
     };
@@ -191,28 +220,27 @@ fn compress(state: &mut [u32; 8], block: &[u8; BLOCK_LEN]) {
         *word = u32::from_be_bytes(b);
     }
     for t in 16..64 {
-        let s0 = w[t - 15].rotate_right(7) ^ w[t - 15].rotate_right(18) ^ (w[t - 15] >> 3);
-        let s1 = w[t - 2].rotate_right(17) ^ w[t - 2].rotate_right(19) ^ (w[t - 2] >> 10);
         w[t] = w[t - 16]
-            .wrapping_add(s0)
+            .wrapping_add(small_sigma0(w[t - 15]))
             .wrapping_add(w[t - 7])
-            .wrapping_add(s1);
+            .wrapping_add(small_sigma1(w[t - 2]));
     }
     let mut kw = [0u32; 64];
     for ((dst, k), wt) in kw.iter_mut().zip(K).zip(w) {
         *dst = k.wrapping_add(wt);
     }
     let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *state;
+    let mut bc = b ^ c;
     let (chunks, _) = kw.as_chunks::<8>();
     for &[k0, k1, k2, k3, k4, k5, k6, k7] in chunks {
-        round!(a, b, c, d, e, f, g, h, k0);
-        round!(h, a, b, c, d, e, f, g, k1);
-        round!(g, h, a, b, c, d, e, f, k2);
-        round!(f, g, h, a, b, c, d, e, k3);
-        round!(e, f, g, h, a, b, c, d, k4);
-        round!(d, e, f, g, h, a, b, c, k5);
-        round!(c, d, e, f, g, h, a, b, k6);
-        round!(b, c, d, e, f, g, h, a, k7);
+        round!(a, b, c, d, e, f, g, h, bc, k0);
+        round!(h, a, b, c, d, e, f, g, bc, k1);
+        round!(g, h, a, b, c, d, e, f, bc, k2);
+        round!(f, g, h, a, b, c, d, e, bc, k3);
+        round!(e, f, g, h, a, b, c, d, bc, k4);
+        round!(d, e, f, g, h, a, b, c, bc, k5);
+        round!(c, d, e, f, g, h, a, b, bc, k6);
+        round!(b, c, d, e, f, g, h, a, bc, k7);
     }
     for (s, v) in state.iter_mut().zip([a, b, c, d, e, f, g, h]) {
         *s = s.wrapping_add(v);
