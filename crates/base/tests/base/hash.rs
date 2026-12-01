@@ -58,6 +58,19 @@ fn ac_043_sha256_kat() {
 }
 
 #[test]
+fn sha256_long_message() {
+    // Python hashlib gives this digest for the bytes i % 251, i in 0..1_000_003.
+    // The message has 15,625 full blocks and a part block.
+    let message: Vec<u8> = (0..1_000_003u32)
+        .map(|i| u8::try_from(i % 251).unwrap())
+        .collect();
+    assert_eq!(
+        hex::encode(&sha256(&message)),
+        "a7c4bea888022868c93104055fd56077cc81fe9eb624820fe2f717f313188782"
+    );
+}
+
+#[test]
 fn sha256_streaming_split() {
     let message: Vec<u8> = (0..300u32)
         .map(|i| u8::try_from(i % 256).unwrap())
