@@ -104,6 +104,35 @@ fn snapshot_roundtrip_restores_the_state() {
 }
 
 #[test]
+fn restore_with_no_new_type_inputs_checks_the_type_count() {
+    let p = seeded();
+    let text = encode(&p, 0, None).unwrap();
+    let snap = decode(text.as_bytes(), &ExtMap::default()).unwrap();
+    assert_eq!(snap.type_inputs.as_slice(), p.types().inputs());
+    // The same inputs and a wrong count: the restore fails and changes nothing.
+    for wrong in [0, snap.types - 1, snap.types + 1, u64::MAX] {
+        let mut bad = snap.clone();
+        bad.types = wrong;
+        let mut target = seeded();
+        assert_eq!(
+            bad.restore(&mut target),
+            Err(SnapshotError::Types {
+                have: snap.types,
+                want: wrong,
+            })
+        );
+        assert_eq!(target.state_hash(), p.state_hash());
+        assert_eq!(target.types(), p.types());
+        assert_eq!(target.rev(), p.rev());
+    }
+    // The same inputs and the right count: the types stay equal.
+    let mut target = seeded();
+    snap.restore(&mut target).unwrap();
+    assert_eq!(target.types(), p.types());
+    assert_eq!(target.state_hash(), p.state_hash());
+}
+
+#[test]
 fn decode_refuses_bad_snapshots() {
     assert!(matches!(
         decode(b"[1", &ExtMap::default()),
