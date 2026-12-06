@@ -23,6 +23,9 @@ use crate::ctx::{Body, Summary, UnitRec};
 use crate::irfacts::IrFacts;
 use crate::why::Why;
 
+#[cfg(test)]
+mod tests;
+
 /// One function of the work state.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct WFunc {
