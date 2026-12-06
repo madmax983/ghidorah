@@ -23,6 +23,9 @@ use crate::ctx::{Body, Summary, UnitRec};
 use crate::irfacts::IrFacts;
 use crate::why::Why;
 
+#[cfg(test)]
+mod tests;
+
 /// One function of the work state.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct WFunc {
@@ -201,12 +204,34 @@ impl Work {
         out
     }
 
+    /// Gives the code units of `starts` in start order. The walk skips a start with no unit.
+    ///
+    /// The units of one function are mostly adjacent in `units`. So the walk reads the next
+    /// entry of a range cursor first. It searches the tree again only when that entry is not
+    /// the next start.
+    pub fn units_at<'a>(
+        &'a self,
+        starts: &'a BTreeSet<u64>,
+    ) -> impl Iterator<Item = (u64, &'a WUnit)> + 'a {
+        let mut cursor = self.units.range(..0);
+        starts.iter().filter_map(move |at| {
+            if let Some((k, u)) = cursor.next()
+                && k == at
+            {
+                return Some((*at, u));
+            }
+            cursor = self.units.range(*at..);
+            let (k, u) = cursor.next()?;
+            (k == at).then_some((*at, u))
+        })
+    }
+
     /// Gives the body of the function `entry`: its code units, or its entry byte alone.
     pub fn body(&self, entry: u64) -> RangeSet {
         let mut body = RangeSet::new();
         if let Some(f) = self.funcs.get(&entry) {
-            for at in &f.units {
-                if let Some(r) = self.units.get(at).and_then(|u| u.range(*at)) {
+            for (at, u) in self.units_at(&f.units) {
+                if let Some(r) = u.range(at) {
                     body.insert(r);
                 }
             }
