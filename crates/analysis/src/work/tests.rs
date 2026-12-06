@@ -58,3 +58,28 @@ fn body_of_empty_function_is_its_entry() {
     w.funcs.insert(0x70, WFunc::default());
     assert_eq!(w.body(0x70).ranges(), [Range::single(0x70)].as_slice());
 }
+
+/// The cursor walk gives the same units as one map search for each start.
+#[test]
+fn units_at_matches_one_search_per_start() {
+    let w = work();
+    let mut sets: Vec<Vec<u64>> = vec![
+        vec![],
+        vec![0x08],
+        vec![0x60],
+        vec![0x00, 0x08, 0x50],
+        vec![0x10, 0x11, 0x12, 0x14, 0x19, 0x40, 0x45, 0x60],
+    ];
+    sets.push(w.units.keys().copied().collect());
+    sets.push((0..0x70).collect());
+    sets.push((0..0x70).step_by(3).collect());
+    for set in sets {
+        let starts: std::collections::BTreeSet<u64> = set.into_iter().collect();
+        let want: Vec<(u64, &WUnit)> = starts
+            .iter()
+            .filter_map(|at| w.units.get(at).map(|u| (*at, u)))
+            .collect();
+        let got: Vec<(u64, &WUnit)> = w.units_at(&starts).collect();
+        assert_eq!(got, want, "starts {starts:x?}");
+    }
+}
