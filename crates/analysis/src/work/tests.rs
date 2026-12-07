@@ -83,3 +83,51 @@ fn units_at_matches_one_search_per_start() {
         assert_eq!(got, want, "starts {starts:x?}");
     }
 }
+
+/// The units that overlap `range`, with one search for the unit at its first address and one
+/// search for the later starts. The test compares `Work::overlapping` with it.
+fn overlapping_by_two_searches(w: &Work, range: Range) -> Vec<(u64, u64)> {
+    let mut out = Vec::new();
+    if let Some((start, unit)) = w.unit_at(range.first) {
+        out.push((start, unit.owner));
+    }
+    if let Some(next) = range.first.checked_add(1)
+        && next <= range.last
+    {
+        out.extend(w.units.range(next..=range.last).map(|(a, u)| (*a, u.owner)));
+    }
+    out
+}
+
+/// `Work::overlapping` gives the unit that holds the first address, then the later starts
+/// in start order. A unit of length 0 holds no address. The last address of the space works.
+#[test]
+fn overlapping_matches_two_searches() {
+    let mut w = work();
+    for (at, len) in [(0x30, 0), (0x31, 0x10), (u64::MAX - 1, 2), (u64::MAX, 1)] {
+        let unit = WUnit {
+            len,
+            flow: FlowKind::Seq,
+            flags: 0,
+            owner: 0x30,
+        };
+        w.units.insert(at, unit);
+    }
+    let mut ranges = Vec::new();
+    for first in 0..0x70 {
+        for last in first..0x70 {
+            ranges.push(Range::new(first, last).unwrap());
+        }
+    }
+    for first in [u64::MAX - 3, u64::MAX - 1, u64::MAX] {
+        ranges.push(Range::new(first, u64::MAX).unwrap());
+        ranges.push(Range::single(first));
+    }
+    for range in ranges {
+        assert_eq!(
+            w.overlapping(range),
+            overlapping_by_two_searches(&w, range),
+            "{range:x?}"
+        );
+    }
+}

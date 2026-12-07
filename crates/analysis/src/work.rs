@@ -187,20 +187,22 @@ impl Work {
     }
 
     /// Gives the starts and the owners of the code units that overlap `range`.
+    ///
+    /// One cursor walks back from `range.last`. It gives the later starts first. The first
+    /// start at or before `range.first` is the only unit that can hold `range.first`.
     pub fn overlapping(&self, range: Range) -> Vec<(u64, u64)> {
         let mut out = Vec::new();
-        if let Some((start, unit)) = self.unit_at(range.first) {
-            out.push((start, unit.owner));
+        for (start, unit) in self.units.range(..=range.last).rev() {
+            if *start > range.first {
+                out.push((*start, unit.owner));
+                continue;
+            }
+            if unit.range(*start).is_some_and(|r| r.contains(range.first)) {
+                out.push((*start, unit.owner));
+            }
+            break;
         }
-        if let Some(next) = range.first.checked_add(1)
-            && next <= range.last
-        {
-            out.extend(
-                self.units
-                    .range(next..=range.last)
-                    .map(|(a, u)| (*a, u.owner)),
-            );
-        }
+        out.reverse();
         out
     }
 
