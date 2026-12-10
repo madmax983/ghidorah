@@ -21,6 +21,8 @@ mod lists;
 mod rows;
 mod text;
 
+use std::cell::OnceCell;
+
 use ghidorah_analysis::CallGraph;
 use ghidorah_base::{Caps, FuncId};
 use ghidorah_db::Program;
@@ -60,12 +62,20 @@ pub const TEXTS: &[&str] = &[
 pub struct Render<'a> {
     /// The program.
     pub program: &'a Program,
-    /// The call graph of the program.
-    pub graph: &'a CallGraph,
+    /// The call graph of the program. The first section that reads it builds it.
+    pub graph: &'a OnceCell<CallGraph>,
     /// The namer of the result.
     pub namer: &'a Namer,
     /// The caps of binary text.
     pub caps: Caps,
+}
+
+impl<'a> Render<'a> {
+    /// Gives the call graph of the program. The first call builds it.
+    #[must_use]
+    pub fn graph(&self) -> &'a CallGraph {
+        self.graph.get_or_init(|| CallGraph::build(self.program))
+    }
 }
 
 /// Gives the full value of a section that has no rows, or `None` for a row section and an
@@ -74,10 +84,10 @@ pub struct Render<'a> {
 pub fn section(r: &Render<'_>, name: &str, func: FuncId) -> Option<Value> {
     let p = r.program;
     Some(match name {
-        "summary" => lists::summary(p, r.graph, func),
+        "summary" => lists::summary(p, r.graph(), func),
         "xrefs" => lists::xrefs(p, func, r.namer),
-        "callers" => lists::callers(p, r.graph, func, r.namer),
-        "callees" => lists::callees(p, r.graph, func, r.namer),
+        "callers" => lists::callers(p, r.graph(), func, r.namer),
+        "callees" => lists::callees(p, r.graph(), func, r.namer),
         "strings" => lists::strings(p, func, r.caps),
         "vars" => lists::vars(p, func),
         "notes" => lists::notes(p, func),
