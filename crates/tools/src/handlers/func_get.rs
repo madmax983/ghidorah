@@ -23,7 +23,8 @@ pub mod remedy;
 mod render;
 pub mod split;
 
-use ghidorah_analysis::CallGraph;
+use std::cell::OnceCell;
+
 use ghidorah_base::{BinaryId, ErrorCode, FuncId, WarningCode};
 use ghidorah_db::{FuncProgress, MetaLine, Program};
 use ghidorah_json::Value;
@@ -344,7 +345,7 @@ fn run(session: &mut Session, args: &Args, ctx: &mut Ctx) -> Result<Payload, Too
         fs::x86_only(program)?;
         let include = included(args);
         let namer = Namer::new();
-        let graph = CallGraph::build(program);
+        let graph = OnceCell::new();
         let limit = args.int("disasm_limit").unwrap_or(DEFAULT_DISASM_LIMIT);
         let frame = ctx.frame.clone();
         let mut job = Job {
