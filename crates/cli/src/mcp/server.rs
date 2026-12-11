@@ -241,8 +241,8 @@ impl<B: Backend> Server<B> {
                 })
             }
         };
-        let json = envelope.to_json();
         let ok = envelope.ok();
+        let json = envelope.into_json();
         if !ok && json.pointer("/error/code").and_then(Value::as_str) == Some(UNKNOWN_TOOL) {
             let pick = |pointer: &str| {
                 json.pointer(pointer)
