@@ -16,7 +16,7 @@ use ghidorah_json::{Object, Value};
 
 use super::{Ctx, Invocation, StepRun, with_arg};
 use crate::api::Host;
-use crate::content::result_chars;
+use crate::content::sized_result_chars;
 use crate::envelope::{Body, Envelope, Frame};
 use crate::errors::{Candidate, Inactive, ToolError, int};
 use crate::hints::{
@@ -74,7 +74,7 @@ const fn done(envelope: Envelope) -> StepRun {
 
 /// Gives the size of `envelope` in the result.
 fn chars(ctx: &Ctx, envelope: &Envelope) -> u64 {
-    result_chars(&envelope.to_json(), false, ctx.budget.mode)
+    sized_result_chars(envelope.text_size(), false, ctx.budget.mode)
 }
 
 /// Tells if the call committed: a mutating tool that made a transaction, changed the rev or

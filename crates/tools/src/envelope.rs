@@ -7,6 +7,7 @@
 use ghidorah_base::WarningCode;
 use ghidorah_json::{Object, Value};
 
+use crate::content::TextSize;
 use crate::errors::int;
 use crate::hints::Call;
 
@@ -242,6 +243,50 @@ impl Envelope {
     /// Gives the JSON form of the envelope.
     #[must_use]
     pub fn to_json(&self) -> Value {
+        self.json_with(&mut Value::clone)
+    }
+
+    /// Gives the JSON form of the envelope, and moves the data, diff and error values into it.
+    ///
+    /// The result is the same as [`Envelope::to_json`], with no copy of the large values.
+    #[must_use]
+    pub fn into_json(mut self) -> Value {
+        let mut moved = Vec::with_capacity(2);
+        match &mut self.body {
+            Body::Ok { data, mutation, .. } => {
+                moved.push(std::mem::take(data));
+                if let Some(diff) = mutation.as_mut().and_then(|m| m.diff.as_mut()) {
+                    moved.push(std::mem::take(diff));
+                }
+            }
+            Body::Err(error) => moved.push(std::mem::take(error)),
+        }
+        let mut moved = moved.into_iter();
+        self.json_with(&mut |_| moved.next().unwrap_or_default())
+    }
+
+    /// Gives the size of the compact text of [`Envelope::to_json`], with no copy of a value.
+    ///
+    /// The function writes the envelope with `null` in place of the data, diff and error
+    /// values. Then it adds the size of the text of each value.
+    #[must_use]
+    pub fn text_size(&self) -> TextSize {
+        let mut parts = Vec::with_capacity(2);
+        let shell = self.json_with(&mut |value| {
+            parts.push(TextSize::of(&ghidorah_json::write(value)));
+            Value::Null
+        });
+        let mut size = TextSize::of(&ghidorah_json::write(&shell));
+        for part in parts {
+            size = size.minus(TextSize::NULL).plus(part);
+        }
+        size
+    }
+
+    /// Gives the JSON form of the envelope with `slot` of the data, diff and error values.
+    ///
+    /// The function calls `slot` in output order: the data, then the diff, or the error.
+    fn json_with<'a>(&'a self, slot: &mut dyn FnMut(&'a Value) -> Value) -> Value {
         let mut out = Object::new();
         out.push("ok", Value::Bool(self.ok()));
         match &self.body {
@@ -253,7 +298,7 @@ impl Envelope {
             } => {
                 self.frame.write(&mut out, true);
                 out.push("partial", Value::Bool(self.frame.partial()));
-                out.push("data", data.clone());
+                out.push("data", slot(data));
                 if let Some(page) = page {
                     out.push("page", page.to_json());
                 }
@@ -270,13 +315,13 @@ impl Envelope {
                     }
                     out.push("noop", Value::Bool(m.noop));
                     if let Some(diff) = &m.diff {
-                        out.push("diff", diff.clone());
+                        out.push("diff", slot(diff));
                     }
                 }
             }
             Body::Err(error) => {
                 self.frame.write(&mut out, false);
-                out.push("error", error.clone());
+                out.push("error", slot(error));
                 self.write_next(&mut out);
             }
         }

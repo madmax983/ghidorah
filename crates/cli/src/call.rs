@@ -197,7 +197,8 @@ fn call_with<B: Backend>(
     let mut request = Request::new(&args.tool, tool_args);
     request.session.clone_from(&args.session.session);
     let envelope = dispatch(backend, &request);
-    let json = envelope.to_json();
+    let ok = envelope.ok();
+    let json = envelope.into_json();
     let text = match &args.select {
         Some(pointer) => select::lines(&json, pointer).join("\n"),
         None => render(&json, args.format),
@@ -207,7 +208,7 @@ fn call_with<B: Backend>(
     {
         return stop.exit();
     }
-    Exit::of_ok(envelope.ok())
+    Exit::of_ok(ok)
 }
 
 /// Runs `ghidorah jsonl` with the backend `B`.
@@ -291,7 +292,7 @@ pub fn jsonl_on<B: Backend>(backend: &mut B, session: Option<&str>, streams: &mu
                     request.session = session.map(str::to_owned);
                     let envelope = dispatch(backend, &request);
                     exit = exit.worst(Exit::of_ok(envelope.ok()));
-                    with_id(id, envelope.to_json())
+                    with_id(id, envelope.into_json())
                 }
                 Err((id, field)) => {
                     exit = exit.worst(Exit::Usage);

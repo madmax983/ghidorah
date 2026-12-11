@@ -98,7 +98,7 @@ fn sample_envelopes() -> Vec<Envelope> {
     let full = Envelope {
         frame: frame.clone(),
         body: Body::Ok {
-            data: data.clone(),
+            data,
             page: Some(Page {
                 returned: 1,
                 total: 9,

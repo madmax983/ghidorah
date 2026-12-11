@@ -8,7 +8,7 @@ use super::{Ctx, CursorCall, Invocation, Item, ListPayload, SortKey, Total, firs
 use crate::api::Host;
 use crate::args::Shape;
 use crate::budget::{MAX_LIMIT, fit_items};
-use crate::content::result_chars;
+use crate::content::sized_result_chars;
 use crate::envelope::{Body, Envelope, Page};
 use crate::errors::{ToolError, int};
 use crate::hints::{Call, HINT_NEXT_PAGE, HINT_TOO_BIG};
@@ -216,7 +216,7 @@ impl<S: Host> Pager<'_, S> {
     }
 
     fn size(&self, envelope: &Envelope) -> u64 {
-        result_chars(&envelope.to_json(), false, self.ctx.budget.mode)
+        sized_result_chars(envelope.text_size(), false, self.ctx.budget.mode)
     }
 
     /// Gives the page with the most rows that fits the budget (kernel K6).
