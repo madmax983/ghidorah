@@ -1,8 +1,14 @@
 //! Content modes and exact result sizes.
 
+use ghidorah_base::WarningCode;
 use ghidorah_json::Value;
-use ghidorah_tools::ContentMode;
-use ghidorah_tools::content::{chars, cost, escaped_chars, result_chars, tool_result};
+use ghidorah_tools::content::{
+    TextSize, chars, cost, escaped_chars, result_chars, sized_result_chars, tool_result,
+};
+use ghidorah_tools::envelope::{Body, Mutation};
+use ghidorah_tools::{
+    AnalysisInfo, AnalysisState, Call, ContentMode, Envelope, Frame, Page, Warning,
+};
 
 use crate::common::{json, text};
 
@@ -71,5 +77,86 @@ fn results_per_mode() {
             chars(&text(&result)),
             "{mode:?}"
         );
+    }
+}
+
+/// Gives envelopes of each body form: a success with each optional member, and a failure.
+fn sample_envelopes() -> Vec<Envelope> {
+    let frame = Frame {
+        binary_id: Some("bin:\"q\"\\x".to_owned()),
+        rev: 7,
+        session: "s".to_owned(),
+        analysis: Some(AnalysisInfo {
+            state: AnalysisState::BudgetStopped,
+            rev: 3,
+        }),
+    };
+    let data = json(r#"{"c":"int f(void) {\n  return \"ä\\\\\";\n}","n":[1,-2.5e3,null]}"#);
+    let mut warning = Warning::new(WarningCode::LiftUnsupported);
+    warning.at = Some("0x401000".to_owned());
+    let next = vec![Call::new("func_get", json(r#"{"target":"a\"b"}"#), "why")];
+    let full = Envelope {
+        frame: frame.clone(),
+        body: Body::Ok {
+            data: data.clone(),
+            page: Some(Page {
+                returned: 1,
+                total: 9,
+                lower_bound: true,
+                truncated: true,
+                next_cursor: Some("c\\1".to_owned()),
+                hint: None,
+            }),
+            warnings: vec![warning],
+            mutation: Some(Mutation {
+                tx: Some("tx:12".to_owned()),
+                noop: false,
+                diff: Some(json(r#"[{"op":"set","old":"\"","new":"\\"}]"#)),
+            }),
+        },
+        next: next.clone(),
+    };
+    let bare = Envelope {
+        frame: Frame::default(),
+        body: Body::Ok {
+            data: Value::Null,
+            page: None,
+            warnings: Vec::new(),
+            mutation: Some(Mutation::default()),
+        },
+        next: Vec::new(),
+    };
+    let failed = Envelope {
+        frame,
+        body: Body::Err(json(r#"{"code":"X","message":"a \"b\" \\ c"}"#)),
+        next,
+    };
+    vec![full, bare, failed]
+}
+
+#[test]
+fn envelope_into_json_matches_to_json() {
+    for envelope in sample_envelopes() {
+        let expected = envelope.to_json();
+        assert_eq!(envelope.into_json(), expected);
+    }
+}
+
+#[test]
+fn envelope_sizes_match_written_results() {
+    for envelope in sample_envelopes() {
+        let json = envelope.to_json();
+        let size = envelope.text_size();
+        assert_eq!(size, TextSize::of(&text(&json)));
+        for mode in ContentMode::ALL {
+            for is_error in [false, true] {
+                let result = tool_result(&json, is_error, mode);
+                assert_eq!(
+                    sized_result_chars(size, is_error, mode),
+                    chars(&text(&result)),
+                    "{mode:?} {is_error}"
+                );
+            }
+        }
     }
 }
