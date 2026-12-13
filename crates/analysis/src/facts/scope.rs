@@ -110,6 +110,10 @@ fn table_resolved(program: &Program, site: Address) -> bool {
 /// no target.
 #[must_use]
 pub fn is_gap(program: &Program, site: Address, flow: FlowKind) -> bool {
+    // Only an indirect call or jump can be a gap. Do not read the facts of other flows.
+    if !matches!(flow, FlowKind::ICall | FlowKind::IJmp) {
+        return false;
+    }
     if override_targets(program, site).is_some() {
         return false;
     }
