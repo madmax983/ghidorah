@@ -160,3 +160,23 @@ fn envelope_sizes_match_written_results() {
         }
     }
 }
+
+#[test]
+fn text_size_of_value_matches_written_text() {
+    let deep = (0..2_000).fold(Value::Null, |v, _| Value::Array(vec![v]));
+    let samples = [
+        json("null"),
+        json("true"),
+        json("false"),
+        json("-12.5e-3"),
+        json("[]"),
+        json("{}"),
+        json("[[],{},[{}],\"\"]"),
+        json(r#"{"a\"b":"\\","":{"x":[1,2,3]},"k\u0001":"\b\f\n\r\t\u001f\u007f"}"#),
+        json(r#"["ä€😀","\u00e9\u0000",{"ü":"ok"}]"#),
+        deep,
+    ];
+    for value in samples {
+        assert_eq!(TextSize::of_value(&value), TextSize::of(&text(&value)));
+    }
+}
