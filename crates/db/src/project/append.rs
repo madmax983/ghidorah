@@ -7,6 +7,7 @@
 //! and lets the project write again.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use ghidorah_json::Value;
 
@@ -86,6 +87,9 @@ impl Project {
     /// Writes a snapshot of `program` like [`Project::snapshot`]. A `Some` analysis text must
     /// be the [`snapshot::AnalysisText`] of `program.analysis()`. Then the write uses it.
     ///
+    /// The project keeps the analysis text of the last snapshot. The next snapshot uses it
+    /// again when the analysis layer of `program` did not change.
+    ///
     /// # Errors
     ///
     /// Returns the errors of [`Project::snapshot`].
@@ -96,13 +100,24 @@ impl Project {
     ) -> Result<(), ProjectError> {
         self.writable()?;
         let inputs = self.last_run.map(|run| run.inputs_hash);
+        // A held `Weak` keeps the address of the layer. So an equal address is the same layer.
+        let layer = program.analysis_arc();
+        let kept = matches!(&self.analysis_text, Some((w, _)) if w.as_ptr() == Arc::as_ptr(layer));
+        if !kept {
+            let text = analysis.map_or_else(
+                || snapshot::AnalysisText::new(program.analysis()).ok(),
+                |t| Some(t.clone()),
+            );
+            self.analysis_text = text.map(|t| (Arc::downgrade(layer), t));
+        }
+        let text = self.analysis_text.as_ref().map(|(_, t)| t);
         snapshot::write_program_with(
             self.fs.as_mut(),
             &self.dir,
             program,
             self.lines,
             inputs,
-            analysis,
+            text,
         )?;
         self.since_snapshot = 0;
         self.snapshot_current = true;
