@@ -293,6 +293,12 @@ impl Program {
         self.analysis.as_ref()
     }
 
+    /// Gives the shared analysis layer. A change of the layer moves it to a new allocation
+    /// while another `Arc` or a `Weak` points to it.
+    pub(crate) const fn analysis_arc(&self) -> &Arc<AnalysisSet> {
+        &self.analysis
+    }
+
     /// Gives the notes and the named sets.
     #[must_use]
     pub const fn notes(&self) -> &Notes {
