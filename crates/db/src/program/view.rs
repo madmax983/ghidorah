@@ -3,7 +3,8 @@
 //! The module doc of [`crate::program`] gives the merge rules. Default names come from
 //! [`Program::default_name`] on each read. The DB never stores them.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cmp::Ordering;
+use std::collections::BTreeSet;
 
 use ghidorah_base::{Address, DefaultKind, DefaultName, FuncId, JumpTableId, VarId};
 use ghidorah_loader::Perms;
@@ -196,17 +197,34 @@ impl Program {
     }
 
     /// Merges the reference lists of both layers in the order of `order`. The base layer wins
-    /// for the same key.
+    /// for the same key. Each layer gives its references in the order of `order` with no
+    /// repeated key, so one pass merges them.
     fn merge_refs<'a, K: Ord>(
         base: impl Iterator<Item = &'a Fact<Ref>>,
         analysis: impl Iterator<Item = &'a Fact<Ref>>,
         order: impl Fn(&RefKey) -> K,
     ) -> Vec<&'a Fact<Ref>> {
-        let mut all: BTreeMap<K, &'a Fact<Ref>> = BTreeMap::new();
-        for r in analysis.chain(base) {
-            all.insert(order(&r.value.key), r);
+        let mut base = base.peekable();
+        let mut analysis = analysis.peekable();
+        let mut all = Vec::new();
+        loop {
+            let pick = match (base.peek(), analysis.peek()) {
+                (Some(b), Some(a)) => order(&b.value.key).cmp(&order(&a.value.key)),
+                (Some(_), None) => Ordering::Less,
+                (None, Some(_)) => Ordering::Greater,
+                (None, None) => break,
+            };
+            let next = match pick {
+                Ordering::Less => base.next(),
+                Ordering::Greater => analysis.next(),
+                Ordering::Equal => {
+                    analysis.next();
+                    base.next()
+                }
+            };
+            all.extend(next);
         }
-        all.into_values().collect()
+        all
     }
 
     /// Gives the references from `from`: both layers in key order. The base layer wins for
