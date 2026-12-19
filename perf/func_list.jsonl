@@ -1,0 +1,201 @@
+{"id": 0, "tool": "binary_load", "args": {"path": "large.gcc-O2"}}
+{"id": 1, "tool": "func_list", "args": {"filter": {}, "sort": "addr", "limit": 50}}
+{"id": 2, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "addr", "limit": 50}}
+{"id": 3, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "addr", "limit": 50}}
+{"id": 4, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "addr", "limit": 50}}
+{"id": 5, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "addr", "limit": 50}}
+{"id": 6, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "addr", "limit": 50}}
+{"id": 7, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "addr", "limit": 50}}
+{"id": 8, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "addr", "limit": 50}}
+{"id": 9, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "addr", "limit": 50}}
+{"id": 10, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "addr", "limit": 50}}
+{"id": 11, "tool": "func_list", "args": {"filter": {}, "sort": "name", "limit": 50}}
+{"id": 12, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "name", "limit": 50}}
+{"id": 13, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "name", "limit": 50}}
+{"id": 14, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "name", "limit": 50}}
+{"id": 15, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "name", "limit": 50}}
+{"id": 16, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "name", "limit": 50}}
+{"id": 17, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "name", "limit": 50}}
+{"id": 18, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "name", "limit": 50}}
+{"id": 19, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "name", "limit": 50}}
+{"id": 20, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "name", "limit": 50}}
+{"id": 21, "tool": "func_list", "args": {"filter": {}, "sort": "size", "limit": 50}}
+{"id": 22, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "size", "limit": 50}}
+{"id": 23, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "size", "limit": 50}}
+{"id": 24, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "size", "limit": 50}}
+{"id": 25, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "size", "limit": 50}}
+{"id": 26, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "size", "limit": 50}}
+{"id": 27, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "size", "limit": 50}}
+{"id": 28, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "size", "limit": 50}}
+{"id": 29, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "size", "limit": 50}}
+{"id": 30, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "size", "limit": 50}}
+{"id": 31, "tool": "func_list", "args": {"filter": {}, "sort": "priority", "limit": 50}}
+{"id": 32, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "priority", "limit": 50}}
+{"id": 33, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "priority", "limit": 50}}
+{"id": 34, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "priority", "limit": 50}}
+{"id": 35, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "priority", "limit": 50}}
+{"id": 36, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "priority", "limit": 50}}
+{"id": 37, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "priority", "limit": 50}}
+{"id": 38, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "priority", "limit": 50}}
+{"id": 39, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "priority", "limit": 50}}
+{"id": 40, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "priority", "limit": 50}}
+{"id": 41, "tool": "func_list", "args": {"filter": {}, "sort": "in_degree", "limit": 50}}
+{"id": 42, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "in_degree", "limit": 50}}
+{"id": 43, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "in_degree", "limit": 50}}
+{"id": 44, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "in_degree", "limit": 50}}
+{"id": 45, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "in_degree", "limit": 50}}
+{"id": 46, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "in_degree", "limit": 50}}
+{"id": 47, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "in_degree", "limit": 50}}
+{"id": 48, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "in_degree", "limit": 50}}
+{"id": 49, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "in_degree", "limit": 50}}
+{"id": 50, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "in_degree", "limit": 50}}
+{"id": 51, "tool": "func_list", "args": {"filter": {}, "sort": "addr", "limit": 50}}
+{"id": 52, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "addr", "limit": 50}}
+{"id": 53, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "addr", "limit": 50}}
+{"id": 54, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "addr", "limit": 50}}
+{"id": 55, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "addr", "limit": 50}}
+{"id": 56, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "addr", "limit": 50}}
+{"id": 57, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "addr", "limit": 50}}
+{"id": 58, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "addr", "limit": 50}}
+{"id": 59, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "addr", "limit": 50}}
+{"id": 60, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "addr", "limit": 50}}
+{"id": 61, "tool": "func_list", "args": {"filter": {}, "sort": "name", "limit": 50}}
+{"id": 62, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "name", "limit": 50}}
+{"id": 63, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "name", "limit": 50}}
+{"id": 64, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "name", "limit": 50}}
+{"id": 65, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "name", "limit": 50}}
+{"id": 66, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "name", "limit": 50}}
+{"id": 67, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "name", "limit": 50}}
+{"id": 68, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "name", "limit": 50}}
+{"id": 69, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "name", "limit": 50}}
+{"id": 70, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "name", "limit": 50}}
+{"id": 71, "tool": "func_list", "args": {"filter": {}, "sort": "size", "limit": 50}}
+{"id": 72, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "size", "limit": 50}}
+{"id": 73, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "size", "limit": 50}}
+{"id": 74, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "size", "limit": 50}}
+{"id": 75, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "size", "limit": 50}}
+{"id": 76, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "size", "limit": 50}}
+{"id": 77, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "size", "limit": 50}}
+{"id": 78, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "size", "limit": 50}}
+{"id": 79, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "size", "limit": 50}}
+{"id": 80, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "size", "limit": 50}}
+{"id": 81, "tool": "func_list", "args": {"filter": {}, "sort": "priority", "limit": 50}}
+{"id": 82, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "priority", "limit": 50}}
+{"id": 83, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "priority", "limit": 50}}
+{"id": 84, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "priority", "limit": 50}}
+{"id": 85, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "priority", "limit": 50}}
+{"id": 86, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "priority", "limit": 50}}
+{"id": 87, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "priority", "limit": 50}}
+{"id": 88, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "priority", "limit": 50}}
+{"id": 89, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "priority", "limit": 50}}
+{"id": 90, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "priority", "limit": 50}}
+{"id": 91, "tool": "func_list", "args": {"filter": {}, "sort": "in_degree", "limit": 50}}
+{"id": 92, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "in_degree", "limit": 50}}
+{"id": 93, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "in_degree", "limit": 50}}
+{"id": 94, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "in_degree", "limit": 50}}
+{"id": 95, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "in_degree", "limit": 50}}
+{"id": 96, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "in_degree", "limit": 50}}
+{"id": 97, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "in_degree", "limit": 50}}
+{"id": 98, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "in_degree", "limit": 50}}
+{"id": 99, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "in_degree", "limit": 50}}
+{"id": 100, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "in_degree", "limit": 50}}
+{"id": 101, "tool": "func_list", "args": {"filter": {}, "sort": "addr", "limit": 50}}
+{"id": 102, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "addr", "limit": 50}}
+{"id": 103, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "addr", "limit": 50}}
+{"id": 104, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "addr", "limit": 50}}
+{"id": 105, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "addr", "limit": 50}}
+{"id": 106, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "addr", "limit": 50}}
+{"id": 107, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "addr", "limit": 50}}
+{"id": 108, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "addr", "limit": 50}}
+{"id": 109, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "addr", "limit": 50}}
+{"id": 110, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "addr", "limit": 50}}
+{"id": 111, "tool": "func_list", "args": {"filter": {}, "sort": "name", "limit": 50}}
+{"id": 112, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "name", "limit": 50}}
+{"id": 113, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "name", "limit": 50}}
+{"id": 114, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "name", "limit": 50}}
+{"id": 115, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "name", "limit": 50}}
+{"id": 116, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "name", "limit": 50}}
+{"id": 117, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "name", "limit": 50}}
+{"id": 118, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "name", "limit": 50}}
+{"id": 119, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "name", "limit": 50}}
+{"id": 120, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "name", "limit": 50}}
+{"id": 121, "tool": "func_list", "args": {"filter": {}, "sort": "size", "limit": 50}}
+{"id": 122, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "size", "limit": 50}}
+{"id": 123, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "size", "limit": 50}}
+{"id": 124, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "size", "limit": 50}}
+{"id": 125, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "size", "limit": 50}}
+{"id": 126, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "size", "limit": 50}}
+{"id": 127, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "size", "limit": 50}}
+{"id": 128, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "size", "limit": 50}}
+{"id": 129, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "size", "limit": 50}}
+{"id": 130, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "size", "limit": 50}}
+{"id": 131, "tool": "func_list", "args": {"filter": {}, "sort": "priority", "limit": 50}}
+{"id": 132, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "priority", "limit": 50}}
+{"id": 133, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "priority", "limit": 50}}
+{"id": 134, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "priority", "limit": 50}}
+{"id": 135, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "priority", "limit": 50}}
+{"id": 136, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "priority", "limit": 50}}
+{"id": 137, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "priority", "limit": 50}}
+{"id": 138, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "priority", "limit": 50}}
+{"id": 139, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "priority", "limit": 50}}
+{"id": 140, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "priority", "limit": 50}}
+{"id": 141, "tool": "func_list", "args": {"filter": {}, "sort": "in_degree", "limit": 50}}
+{"id": 142, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "in_degree", "limit": 50}}
+{"id": 143, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "in_degree", "limit": 50}}
+{"id": 144, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "in_degree", "limit": 50}}
+{"id": 145, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "in_degree", "limit": 50}}
+{"id": 146, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "in_degree", "limit": 50}}
+{"id": 147, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "in_degree", "limit": 50}}
+{"id": 148, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "in_degree", "limit": 50}}
+{"id": 149, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "in_degree", "limit": 50}}
+{"id": 150, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "in_degree", "limit": 50}}
+{"id": 151, "tool": "func_list", "args": {"filter": {}, "sort": "addr", "limit": 50}}
+{"id": 152, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "addr", "limit": 50}}
+{"id": 153, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "addr", "limit": 50}}
+{"id": 154, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "addr", "limit": 50}}
+{"id": 155, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "addr", "limit": 50}}
+{"id": 156, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "addr", "limit": 50}}
+{"id": 157, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "addr", "limit": 50}}
+{"id": 158, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "addr", "limit": 50}}
+{"id": 159, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "addr", "limit": 50}}
+{"id": 160, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "addr", "limit": 50}}
+{"id": 161, "tool": "func_list", "args": {"filter": {}, "sort": "name", "limit": 50}}
+{"id": 162, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "name", "limit": 50}}
+{"id": 163, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "name", "limit": 50}}
+{"id": 164, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "name", "limit": 50}}
+{"id": 165, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "name", "limit": 50}}
+{"id": 166, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "name", "limit": 50}}
+{"id": 167, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "name", "limit": 50}}
+{"id": 168, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "name", "limit": 50}}
+{"id": 169, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "name", "limit": 50}}
+{"id": 170, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "name", "limit": 50}}
+{"id": 171, "tool": "func_list", "args": {"filter": {}, "sort": "size", "limit": 50}}
+{"id": 172, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "size", "limit": 50}}
+{"id": 173, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "size", "limit": 50}}
+{"id": 174, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "size", "limit": 50}}
+{"id": 175, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "size", "limit": 50}}
+{"id": 176, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "size", "limit": 50}}
+{"id": 177, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "size", "limit": 50}}
+{"id": 178, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "size", "limit": 50}}
+{"id": 179, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "size", "limit": 50}}
+{"id": 180, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "size", "limit": 50}}
+{"id": 181, "tool": "func_list", "args": {"filter": {}, "sort": "priority", "limit": 50}}
+{"id": 182, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "priority", "limit": 50}}
+{"id": 183, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "priority", "limit": 50}}
+{"id": 184, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "priority", "limit": 50}}
+{"id": 185, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "priority", "limit": 50}}
+{"id": 186, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "priority", "limit": 50}}
+{"id": 187, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "priority", "limit": 50}}
+{"id": 188, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "priority", "limit": 50}}
+{"id": 189, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "priority", "limit": 50}}
+{"id": 190, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "priority", "limit": 50}}
+{"id": 191, "tool": "func_list", "args": {"filter": {}, "sort": "in_degree", "limit": 50}}
+{"id": 192, "tool": "func_list", "args": {"filter": {"name": "*a*"}, "sort": "in_degree", "limit": 50}}
+{"id": 193, "tool": "func_list", "args": {"filter": {"min_confidence": 50}, "sort": "in_degree", "limit": 50}}
+{"id": 194, "tool": "func_list", "args": {"filter": {"named": true}, "sort": "in_degree", "limit": 50}}
+{"id": 195, "tool": "func_list", "args": {"filter": {"named": false}, "sort": "in_degree", "limit": 50}}
+{"id": 196, "tool": "func_list", "args": {"filter": {"calls": "*"}, "sort": "in_degree", "limit": 50}}
+{"id": 197, "tool": "func_list", "args": {"filter": {"size_min": 64}, "sort": "in_degree", "limit": 50}}
+{"id": 198, "tool": "func_list", "args": {"filter": {"has_caveat": true}, "sort": "in_degree", "limit": 50}}
+{"id": 199, "tool": "func_list", "args": {"filter": {"typed": false}, "sort": "in_degree", "limit": 50}}
+{"id": 200, "tool": "func_list", "args": {"filter": {"start_reason": ["call"]}, "sort": "in_degree", "limit": 50}}
