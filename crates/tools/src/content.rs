@@ -102,6 +102,14 @@ pub fn tool_result(envelope: &Value, is_error: bool, mode: ContentMode) -> Value
     Value::Object(out)
 }
 
+/// One open array or object of the walk of [`TextSize::of_value`].
+enum Open<'a> {
+    /// The items after the current one.
+    Array(std::slice::Iter<'a, Value>),
+    /// The members after the current one.
+    Object(std::slice::Iter<'a, (String, Value)>),
+}
+
 /// The size of one compact JSON text: its characters and its `"` and `\` marks.
 ///
 /// Sizes add up: the text of a value holds the texts of its parts without a change.
@@ -124,6 +132,100 @@ impl TextSize {
         Self {
             chars: chars(json),
             marks: u64::try_from(marks).unwrap_or(u64::MAX),
+        }
+    }
+
+    /// Gives the size of the compact JSON text of `value`, with no write of the text.
+    ///
+    /// The result is the same as `TextSize::of(&ghidorah_json::write(value))`. The function
+    /// keeps the open arrays and objects on a heap stack, so a deep value cannot overflow the
+    /// call stack.
+    #[must_use]
+    pub fn of_value(value: &Value) -> Self {
+        let mut size = Self::default();
+        let mut stack: Vec<Open<'_>> = Vec::new();
+        let mut next = Some(value);
+        loop {
+            if let Some(value) = next.take() {
+                let add = match value {
+                    Value::Null | Value::Bool(true) => Self::raw("null"),
+                    Value::Bool(false) => Self::raw("false"),
+                    Value::Number(n) => Self::raw(n.as_str()),
+                    Value::String(s) => Self::string(s),
+                    Value::Array(items) => {
+                        stack.push(Open::Array(items.iter()));
+                        Self::brackets(items.len(), 0)
+                    }
+                    Value::Object(object) => {
+                        let members = object.members();
+                        stack.push(Open::Object(members.iter()));
+                        Self::brackets(members.len(), members.len())
+                    }
+                };
+                size = size.plus(add);
+            }
+            let Some(open) = stack.last_mut() else {
+                return size;
+            };
+            next = match open {
+                Open::Array(items) => items.next(),
+                Open::Object(members) => members.next().map(|(key, item)| {
+                    size = size.plus(Self::string(key));
+                    item
+                }),
+            };
+            if next.is_none() {
+                stack.pop();
+            }
+        }
+    }
+
+    /// Gives the size of text with no `"` and no `\`.
+    fn raw(text: &str) -> Self {
+        Self {
+            chars: chars(text),
+            marks: 0,
+        }
+    }
+
+    /// Gives the size of the brackets, commas and colons of an array or an object.
+    fn brackets(items: usize, colons: usize) -> Self {
+        let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+        Self {
+            chars: 2_u64
+                .saturating_add(count(items.saturating_sub(1)))
+                .saturating_add(count(colons)),
+            marks: 0,
+        }
+    }
+
+    /// Gives the size of `text` as a JSON string, with the escapes of `ghidorah_json::write`.
+    fn string(text: &str) -> Self {
+        // Each count is at most 6 times the length of `text`, so no sum can wrap.
+        let (mut chars, mut marks) = (text.len().wrapping_add(2), 2_usize);
+        for &b in text.as_bytes() {
+            match b {
+                b'"' | b'\\' => {
+                    chars = chars.wrapping_add(1);
+                    marks = marks.wrapping_add(2);
+                }
+                0x08 | 0x0c | b'\n' | b'\r' | b'\t' => {
+                    chars = chars.wrapping_add(1);
+                    marks = marks.wrapping_add(1);
+                }
+                0..=0x1f => {
+                    chars = chars.wrapping_add(5);
+                    marks = marks.wrapping_add(1);
+                }
+                // A UTF-8 continuation byte adds no character.
+                0x80..=0xbf => chars = chars.wrapping_sub(1),
+                _ => {}
+            }
+        }
+        let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+        Self {
+            chars: count(chars),
+            marks: count(marks),
         }
     }
 

@@ -267,16 +267,16 @@ impl Envelope {
 
     /// Gives the size of the compact text of [`Envelope::to_json`], with no copy of a value.
     ///
-    /// The function writes the envelope with `null` in place of the data, diff and error
-    /// values. Then it adds the size of the text of each value.
+    /// The function sizes the envelope with `null` in place of the data, diff and error
+    /// values. Then it adds the size of the text of each value. It writes no text.
     #[must_use]
     pub fn text_size(&self) -> TextSize {
         let mut parts = Vec::with_capacity(2);
         let shell = self.json_with(&mut |value| {
-            parts.push(TextSize::of(&ghidorah_json::write(value)));
+            parts.push(TextSize::of_value(value));
             Value::Null
         });
-        let mut size = TextSize::of(&ghidorah_json::write(&shell));
+        let mut size = TextSize::of_value(&shell);
         for part in parts {
             size = size.minus(TextSize::NULL).plus(part);
         }
