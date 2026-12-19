@@ -364,11 +364,16 @@ fn run(session: &mut Session, args: &Args, ctx: &mut Ctx) -> Result<Payload, Too
     let sort = args.str("sort").unwrap_or("addr");
     let graph = CallGraph::build(p);
     let namer = Namer::new();
-    let ranks: BTreeMap<FuncId, u64> = metrics::priority(p)
-        .iter()
-        .enumerate()
-        .map(|(i, r)| (r.func, u64::try_from(i).unwrap_or(u64::MAX)))
-        .collect();
+    // Only the sort priority reads the ranks, so the other sorts do not compute them.
+    let ranks: BTreeMap<FuncId, u64> = if sort == "priority" {
+        metrics::priority(p)
+            .iter()
+            .enumerate()
+            .map(|(i, r)| (r.func, u64::try_from(i).unwrap_or(u64::MAX)))
+            .collect()
+    } else {
+        BTreeMap::new()
+    };
     let mut items = Vec::new();
     for f in p.funcs() {
         let id = f.id();
