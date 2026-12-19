@@ -1099,3 +1099,37 @@ fn regress_close_writes_a_snapshot_that_is_behind_the_journal() {
     opened.project.snapshot_if_stale(&opened.program).unwrap();
     assert!(!wrote_snapshot(&fs), "a second call has nothing to write");
 }
+
+/// Writes a snapshot and checks that the file holds the text of `snapshot::encode`.
+fn snapshot_is_exact(fs: &SimFs, dir: &Path, project: &mut Project, p: &Program) {
+    project.snapshot(p).unwrap();
+    let want = crate::snapshot::encode(p, project.lines, None).unwrap();
+    let got = fs.get(&dir.join(SNAPSHOT_FILE)).unwrap();
+    assert_eq!(String::from_utf8(got).unwrap(), want);
+}
+
+#[test]
+fn regress_snapshot_analysis_text_follows_the_layer() {
+    let fs = sim(&[100]);
+    let (mut project, mut p, dir) = create(&fs, 100);
+    snapshot_is_exact(&fs, &dir, &mut project, &p);
+    // A base-layer change keeps the analysis layer.
+    let mut h = History::new();
+    rename(&mut p, &mut project, &mut h, 0x1084, "agent_name");
+    snapshot_is_exact(&fs, &dir, &mut project, &p);
+    // Two writes change the analysis layer in place.
+    for variant in [0, 1] {
+        let set = crate::tests::analysis_set(&p, variant);
+        *p.layer_mut(Source::Analysis).unwrap() = set;
+        snapshot_is_exact(&fs, &dir, &mut project, &p);
+    }
+    // A given analysis text goes to the file, and a later in-place write replaces it.
+    let text = crate::snapshot::AnalysisText::new(p.analysis()).unwrap();
+    project.snapshot_with(&p, Some(&text)).unwrap();
+    let set = crate::tests::analysis_set(&p, 0);
+    *p.layer_mut(Source::Analysis).unwrap() = set;
+    snapshot_is_exact(&fs, &dir, &mut project, &p);
+    // A swap of the whole layer.
+    let _old = p.swap_analysis(std::sync::Arc::default());
+    snapshot_is_exact(&fs, &dir, &mut project, &p);
+}

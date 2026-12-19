@@ -29,6 +29,7 @@ pub(crate) mod tests;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::Weak;
 
 use ghidorah_base::{BinaryId, ErrorCode, Limits, hex, sha256};
 use ghidorah_json::Value;
@@ -38,9 +39,9 @@ use crate::fs::{Fs, FsError};
 use crate::history::History;
 use crate::journal::RunLine;
 use crate::lock::{self, LOCK_TMP, LockInfo};
-use crate::program::Program;
+use crate::program::{AnalysisSet, Program};
 use crate::replay::ReplayError;
-use crate::snapshot::{FORMAT_VERSION, SNAPSHOT_TMP};
+use crate::snapshot::{self, FORMAT_VERSION, SNAPSHOT_TMP};
 
 pub use roots::{ProjectSummary, check_root, inside_git_tree, list};
 
@@ -384,6 +385,8 @@ pub struct Project {
     journal_len: u64,
     /// The first error of an append whose cut failed. The project then writes nothing.
     failed: Option<FsError>,
+    /// The analysis text of the last snapshot and its layer. A changed layer has a new address.
+    analysis_text: Option<(Weak<AnalysisSet>, snapshot::AnalysisText)>,
 }
 
 impl fmt::Debug for Project {
@@ -462,6 +465,7 @@ impl Project {
             engine: opts.engine.clone(),
             journal_len: 0,
             failed: None,
+            analysis_text: None,
         };
         project.journal_len = disk::write_new(&mut project, bytes)?;
         Ok(project)
@@ -507,6 +511,7 @@ impl Project {
             engine: opts.engine.clone(),
             journal_len: 0,
             failed: None,
+            analysis_text: None,
         };
         let loaded = project.load(&opts.limits)?;
         if !project.read_only {
