@@ -45,11 +45,26 @@ impl Matcher {
     pub fn matches(&self, text: &str) -> bool {
         match self {
             Self::All => true,
-            Self::Substr(q) => text.to_ascii_lowercase().contains(q.as_str()),
+            Self::Substr(q) => contains_folded(text, q),
             Self::Glob(g) => g.matches(text),
             Self::Exact(q) => text == q,
         }
     }
+}
+
+/// Tells if `text` contains `lower` with no regard to the ASCII letter case. `lower` has no
+/// ASCII capital letter. The result is that of `text.to_ascii_lowercase().contains(lower)`.
+/// The function makes no copy of `text`.
+fn contains_folded(text: &str, lower: &str) -> bool {
+    let needle = lower.as_bytes();
+    if needle.is_empty() {
+        return true;
+    }
+    text.as_bytes().windows(needle.len()).any(|w| {
+        w.iter()
+            .zip(needle)
+            .all(|(a, b)| a.to_ascii_lowercase() == *b)
+    })
 }
 
 /// The scope of one call: the address ranges and the permissions that items must have.
@@ -244,3 +259,6 @@ impl Items<'_> {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;
