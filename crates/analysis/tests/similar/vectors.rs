@@ -5,7 +5,8 @@ use std::sync::Arc;
 use ghidorah_analysis::similar::{
     CacheKey, Context, Feature, Kind, MAX_COUNT, Vector, VectorCache, inputs_hash, key_of,
 };
-use ghidorah_base::{BinaryId, Fuel, Rev};
+use ghidorah_base::{BinaryId, Fuel, FuncId, Rev};
+use ghidorah_db::{Edit, SessionLabel, Source};
 
 use crate::features::LOOP;
 use crate::support::{BASE, blob, fid, fixture};
@@ -123,4 +124,31 @@ fn cache_key_tells_programs_apart() {
         .map(ghidorah_db::FuncView::id)
         .expect("a function");
     assert_ne!(ka, key_of(&Context::new(clang), b));
+}
+
+#[test]
+fn cache_key_matches_func_epoch_after_callee_edits() {
+    let mut p = fixture("fixtures/bin/loops.gcc-O2").clone();
+    let funcs: Vec<FuncId> = p.funcs().iter().map(ghidorah_db::FuncView::id).collect();
+    let session = SessionLabel::new("test").expect("a label");
+    for id in funcs.iter().step_by(2) {
+        let mut tx = p
+            .begin("noreturn", Source::Agent, session.clone())
+            .expect("a transaction");
+        let noreturn = Some(tx.fact(true));
+        tx.apply(Edit::SetNoreturn { id: *id, noreturn })
+            .expect("the edit applies");
+        tx.commit().expect("the commit");
+    }
+    let ctx = Context::new(&p);
+    let mut by_callee = 0;
+    for id in &funcs {
+        let key = key_of(&ctx, *id);
+        assert_eq!(key.epoch, p.func_epoch(*id), "the epoch of {id:?}");
+        assert_eq!(key.inputs, inputs_hash(&ctx, *id), "the inputs of {id:?}");
+        if key.epoch > p.epochs().func(*id) {
+            by_callee += 1;
+        }
+    }
+    assert!(by_callee > 0, "a callee edit moves the epoch of a caller");
 }

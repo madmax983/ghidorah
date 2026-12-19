@@ -18,6 +18,7 @@ use std::collections::btree_map::Entry as Slot;
 use std::sync::Arc;
 
 use ghidorah_base::{Address, BinaryId, Fnv1a64, Fuel, FuncId, OutOfFuel, Rev};
+use ghidorah_db::{RefType, Table};
 
 use super::features::{Context, Feature, Kind};
 use crate::fir::{cases_of, units_of};
@@ -133,11 +134,26 @@ pub struct CacheKey {
 /// body and the facts at their targets.
 #[must_use]
 pub fn inputs_hash(ctx: &Context<'_>, func: FuncId) -> u64 {
+    epoch_and_inputs(ctx, func).1
+}
+
+/// Gives the epoch of `func` and the hash of [`inputs_hash`] in one walk of the body.
+///
+/// The epoch is equal to [`ghidorah_db::Program::func_epoch`]. The walk reads each reference of the
+/// body one time for the two values. The units of [`units_of`] have the same offsets as the units
+/// of the two layers that `func_epoch` reads.
+fn epoch_and_inputs(ctx: &Context<'_>, func: FuncId) -> (Rev, u64) {
     let program = ctx.program();
+    let e = program.epochs();
+    let mut epoch = e.table(Table::Analysis).max(e.func(func));
     let mut h = Fnv1a64::new();
     write_addr(&mut h, func.0);
+    let Some(view) = program.func(func) else {
+        return (epoch, h.finish());
+    };
+    epoch = epoch.max(e.in_ranges(&view.func.body));
     let Some(units) = units_of(program, func) else {
-        return h.finish();
+        return (epoch, h.finish());
     };
     for (at, u) in &units {
         h.write(&at.to_le_bytes());
@@ -145,6 +161,13 @@ pub fn inputs_hash(ctx: &Context<'_>, func: FuncId) -> u64 {
         h.write(u.flow.name().as_bytes());
         for r in program.refs_from(Address::ram(*at)) {
             let key = r.value.key;
+            let jump = matches!(
+                key.kind,
+                RefType::UnconditionalJump | RefType::ConditionalJump
+            );
+            if key.kind.is_call() || jump {
+                epoch = epoch.max(e.func(FuncId(key.to)));
+            }
             write_addr(&mut h, key.to);
             h.write(&[key.kind.code(), key.op_index.to_le_bytes()[0]]);
             if let Some(id) = ctx.import_at(key.to) {
@@ -167,7 +190,7 @@ pub fn inputs_hash(ctx: &Context<'_>, func: FuncId) -> u64 {
             h.write(&t.to_le_bytes());
         }
     }
-    h.finish()
+    (epoch, h.finish())
 }
 
 /// Writes an address: its space and its offset.
@@ -179,12 +202,12 @@ fn write_addr(h: &mut Fnv1a64, a: Address) {
 /// Gives the cache key of the vector of `func`.
 #[must_use]
 pub fn key_of(ctx: &Context<'_>, func: FuncId) -> CacheKey {
-    let program = ctx.program();
+    let (epoch, inputs) = epoch_and_inputs(ctx, func);
     CacheKey {
-        binary: program.meta().binary_id,
+        binary: ctx.program().meta().binary_id,
         func,
-        epoch: program.func_epoch(func),
-        inputs: inputs_hash(ctx, func),
+        epoch,
+        inputs,
     }
 }
 
