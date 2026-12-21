@@ -7,6 +7,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use ghidorah_base::{Address, DefaultKind, DefaultName, FuncId, JumpTableId, VarId};
+use ghidorah_kernel::Range;
 use ghidorah_loader::Perms;
 use ghidorah_types::TypeId;
 
@@ -234,6 +235,17 @@ impl Program {
         Self::merge_refs(
             self.base.refs.from(from),
             self.analysis.refs.from(from),
+            |k| *k,
+        )
+    }
+
+    /// Gives the references from the RAM offsets of `range`: both layers in key order. The
+    /// base layer wins for the same key. One call reads the references of many addresses.
+    #[must_use]
+    pub fn refs_in(&self, range: Range) -> Vec<&Fact<Ref>> {
+        Self::merge_refs(
+            self.base.refs.from_range(range),
+            self.analysis.refs.from_range(range),
             |k| *k,
         )
     }

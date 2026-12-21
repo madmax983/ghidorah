@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use ghidorah_base::{Address, IdError, RefId};
+use ghidorah_kernel::Range;
 
 use crate::fact::{Fact, Origin, WriteError, check};
 
@@ -217,6 +218,21 @@ impl Refs {
         self.from
             .range(first..)
             .take_while(move |(k, _)| k.from == from)
+            .map(|(_, r)| r)
+    }
+
+    /// Gives the references from the RAM offsets `range.first..=range.last` in key order.
+    pub fn from_range(&self, range: Range) -> impl Iterator<Item = &Fact<Ref>> {
+        let first = RefKey {
+            from: Address::ram(range.first),
+            op_index: i8::MIN,
+            to: MIN_ADDR,
+            kind: RefType::FallThrough,
+        };
+        let last = Address::ram(range.last);
+        self.from
+            .range(first..)
+            .take_while(move |(k, _)| k.from <= last)
             .map(|(_, r)| r)
     }
 
