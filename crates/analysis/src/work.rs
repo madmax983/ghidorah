@@ -20,7 +20,7 @@ use crate::analyzers::dataptr::CodePtrs;
 use crate::analyzers::gapcomp::GapState;
 use crate::analyzers::refs::DataRefs;
 use crate::ctx::{Body, Summary, UnitRec};
-use crate::irfacts::IrFacts;
+use crate::irfacts::{BodyVarargs, IrFacts};
 use crate::why::Why;
 
 #[cfg(test)]
@@ -129,6 +129,9 @@ pub(crate) struct Work {
     pub strings: BTreeMap<u64, (StrInfo, Why)>,
     /// The facts of the IR-based analyzers.
     pub ir: IrFacts,
+    /// The varargs flags from the bodies by function entry. The scheduler clears the map
+    /// before a step of an analyzer below band 800.
+    pub body_varargs: BTreeMap<u64, BodyVarargs>,
     /// The code pointers in data and the address-taken sites.
     pub codeptrs: CodePtrs,
     /// The state of the gap components.

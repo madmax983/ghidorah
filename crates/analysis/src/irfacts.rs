@@ -25,6 +25,7 @@ use ghidorah_db::{
     Caveat, CommentKind, Fact, FactKey, FlowKind, Function, JumpTable, Origin, PartKind, Program,
     SymKey, SymKind, Symbol,
 };
+use ghidorah_types::CallConv;
 
 use crate::analyzers::iat::ThunkRec;
 use crate::ctx::AnalysisCtx;
@@ -79,6 +80,18 @@ pub(crate) struct Conflict {
     pub remedy: String,
 }
 
+/// The varargs flag of a body and the work units of its recovery.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct BodyVarargs {
+    /// The flag of [`crate::cc::varargs`]. A body with no IR has no flag.
+    pub varargs: bool,
+    /// The number of code units of the IR, or 0 for a body with no IR.
+    pub units: u64,
+}
+
+/// The fuel of one function IR of [`AnalysisCtx::recovered_varargs`].
+const VARARGS_FUEL: u64 = 1_000_000;
+
 /// The facts of the IR-based analyzers.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct IrFacts {
@@ -113,6 +126,23 @@ impl AnalysisCtx<'_> {
     pub(crate) fn ir_mut(&mut self) -> &mut IrFacts {
         self.touch();
         &mut self.work.ir
+    }
+
+    /// Gives the varargs flag of the body of `entry` from its IR. The work state keeps the
+    /// result until an analyzer below band 800 runs, because only these analyzers change the
+    /// inputs of [`work_ir`]. So a re-analysis from band 800 builds no IR again.
+    pub(crate) fn recovered_varargs(&mut self, entry: u64, conv: &CallConv) -> BodyVarargs {
+        if let Some(known) = self.work.body_varargs.get(&entry) {
+            return *known;
+        }
+        let found = work_ir(self, entry, &mut Fuel::new(VARARGS_FUEL))
+            .map(|ir| BodyVarargs {
+                varargs: crate::cc::varargs(&ir, conv),
+                units: u64::try_from(ir.units.len()).unwrap_or(0),
+            })
+            .unwrap_or_default();
+        self.work.body_varargs.insert(entry, found);
+        found
     }
 
     /// Gives the code units of the function `entry` in the work state.
