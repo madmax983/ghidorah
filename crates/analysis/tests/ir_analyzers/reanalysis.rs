@@ -273,6 +273,83 @@ fn ac_097_reanalysis_path_independent() {
     }
 }
 
+/// Commits the signature `sig` of the function `id` as an agent edit.
+fn sign(p: &mut Program, history: &mut History, id: FuncId, sig: &str) -> Done {
+    let origin = next_origin(p);
+    let mut tx = p
+        .begin("test", Source::Agent, session())
+        .expect("a transaction");
+    let parsed = tx.parse_sig(sig).expect("the signature parses");
+    tx.apply(Edit::SetSignature {
+        id,
+        sig: Some(origin.fact(parsed.ty)),
+    })
+    .expect("the signature applies");
+    let commit = tx.commit().expect("the commit");
+    history.record(&TxLine::of_commit(&commit));
+    Done::Applied(commit.start_band())
+}
+
+/// Gives the varargs flag of each function.
+fn flags(p: &Program) -> Vec<(FuncId, bool)> {
+    let funcs = p.funcs();
+    funcs
+        .iter()
+        .map(|v| (v.id(), v.func.flags.varargs))
+        .collect()
+}
+
+/// The work state keeps the varargs flag of each body over a re-analysis from band 800. A
+/// signature edit and its undo, before and after a noreturn edit, give the flags of a new
+/// scheduler each time. The first undo removes the record of the function, so it starts at
+/// band 100. The second undo keeps the record of the noreturn edit, so it starts at band 800.
+#[test]
+fn signature_edits_keep_the_varargs_of_the_bodies() {
+    fn rerun(p: &mut Program, sched: &mut Scheduler, done: Done, band: u16) {
+        assert_eq!(done, Done::Applied(Some(band)));
+        sched.restart(band);
+        let out = sched
+            .run(p, Until::Full, &mut Fuel::unlimited())
+            .expect("a re-analysis");
+        assert_eq!(out.state, RunState::Complete);
+        let mut fresh = p.clone();
+        let _ = analyze(&mut fresh);
+        assert_eq!(flags(p), flags(&fresh), "the flags of a new scheduler");
+    }
+    for path in [
+        "fixtures/bin/varargs.gcc-O2.stripped",
+        "fixtures/bin/varargs.clang-O2.stripped",
+    ] {
+        let mut p = program(path);
+        let mut sched = analyze(&mut p);
+        let start = flags(&p);
+        let set = p.analysis().clone();
+        let (id, _) = *start.iter().find(|(_, v)| *v).expect("a varargs function");
+        let mut history = History::new();
+        for band in [100, 800] {
+            let done = sign(&mut p, &mut history, id, "int f(int a)");
+            rerun(&mut p, &mut sched, done, 800);
+            assert!(
+                flags(&p).contains(&(id, false)),
+                "{path}: the signature wins"
+            );
+            let done = undo_last(&mut p, &mut history);
+            rerun(&mut p, &mut sched, done, band);
+            assert_eq!(flags(&p), start, "{path}: the body gives the flag again");
+            if band == 100 {
+                assert!(*p.analysis() == set, "{path}: the undo gives the set again");
+                let done = commit(&mut p, &mut history, |o| {
+                    vec![Edit::SetNoreturn {
+                        id,
+                        noreturn: Some(o.fact(false)),
+                    }]
+                });
+                rerun(&mut p, &mut sched, done, 100);
+            }
+        }
+    }
+}
+
 #[test]
 #[ignore = "tier2"]
 fn ac_097_t2() {
