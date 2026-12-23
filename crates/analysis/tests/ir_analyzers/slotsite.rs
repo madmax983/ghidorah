@@ -113,8 +113,8 @@ fn regress_crt_has_no_unresolved_items() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// Gives the unresolved jumps and calls of `p` from the full CFG and the references of each
-/// unit: the kind, the function entry and the site.
+/// Gives the unresolved jumps and calls of `p`: the kind, the function entry and the site. The
+/// values come from the full CFG and the references of each unit.
 fn unresolved(p: &Program) -> Vec<(ItemKind, u64, u64)> {
     let mut out = Vec::new();
     for f in p.funcs() {

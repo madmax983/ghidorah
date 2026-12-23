@@ -361,7 +361,13 @@ fn func_items(program: &Program, func: FuncId, out: &mut Vec<WorkItem>) {
             gap: None,
         });
     };
-    if let Some(cfg) = cfg::build(program, func) {
+    let units = units_of(program, &view.func.body);
+    // Most functions have no indirect jump, and a CFG costs more than the rest of the items.
+    let indirect = units.iter().any(|(at, unit)| {
+        let CodeUnit::Insn { flow, flags, .. } = unit;
+        cfg::may_be_unresolved(program, *at, *flow, *flags)
+    });
+    if indirect && let Some(cfg) = cfg::build(program, func) {
         for e in cfg
             .edges
             .iter()
@@ -377,8 +383,11 @@ fn func_items(program: &Program, func: FuncId, out: &mut Vec<WorkItem>) {
             }
         }
     }
-    for (at, unit) in units_of(program, &view.func.body) {
+    for (at, unit) in units {
         let CodeUnit::Insn { flow, flags, .. } = unit;
+        if flow != FlowKind::ICall || flags & UNIT_NULL_TARGET != 0 {
+            continue;
+        }
         let site = Address::ram(at);
         let called = program
             .refs_from(site)
@@ -387,8 +396,7 @@ fn func_items(program: &Program, func: FuncId, out: &mut Vec<WorkItem>) {
         let targets = program
             .flow_override(site)
             .is_some_and(|f| matches!(f.value, FlowOverride::IndirectTargets(_)));
-        let null = flags & UNIT_NULL_TARGET != 0;
-        if flow == FlowKind::ICall && !called && !targets && !null {
+        if !called && !targets {
             push(
                 ItemKind::UnresolvedCall,
                 at,

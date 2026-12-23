@@ -318,6 +318,20 @@ fn leaders(program: &Program, entry: u64, units: &BTreeMap<u64, Unit>) -> BTreeS
     out
 }
 
+/// Tells if a code unit at `at` can have an [`EdgeKind::IndirectUnresolved`] edge.
+///
+/// `false` is exact: [`build`] gives no such edge for the unit. A caller that needs these
+/// edges only can skip the build of a body where each unit gives `false`.
+#[must_use]
+pub fn may_be_unresolved(program: &Program, at: u64, flow: FlowKind, flags: u8) -> bool {
+    match flow {
+        FlowKind::IJmp => flags & UNIT_NULL_TARGET == 0,
+        // A `Jmp` unit that gives no direct target takes the indirect path of `build`.
+        FlowKind::Jmp => decode_at(program, at).and_then(|i| i.target()).is_none(),
+        _ => false,
+    }
+}
+
 /// Builds the CFG of the function `func`. Gives `None` when the program has no such function.
 #[must_use]
 pub fn build(program: &Program, func: FuncId) -> Option<FuncCfg> {
