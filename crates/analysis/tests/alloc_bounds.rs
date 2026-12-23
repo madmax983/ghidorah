@@ -12,7 +12,7 @@
 
 use std::path::PathBuf;
 
-use ghidorah_analysis::analyzers::gaps;
+use ghidorah_analysis::analyzers::{gaps, metrics};
 use ghidorah_analysis::{RunState, Scheduler, Until};
 use ghidorah_base::{Fuel, Limits};
 use ghidorah_db::Program;
@@ -65,6 +65,23 @@ fn regress_gap_sets_allocate_linearly() {
         stats.allocated_bytes
     };
     assert_linear("gaps::items", bytes(10_000), bytes(20_000));
+}
+
+/// A function with no indirect jump has no jump item, so the worklist builds no CFG for it.
+/// It also reads the references of indirect calls only. The worklist built a CFG for each
+/// function, and that took 747 bytes for each one.
+#[test]
+fn regress_worklist_builds_no_cfg_for_direct_code() {
+    let n = 2_000;
+    let mut program = functions(n, false);
+    Scheduler::new()
+        .run(&mut program, Until::Full, &mut Fuel::new(u64::MAX))
+        .expect("a run");
+    let (_, gaps) = ALLOC.measure(|| gaps::items(&program));
+    let (items, all) = ALLOC.measure(|| metrics::worklist(&program));
+    assert!(items.is_empty(), "{items:?}");
+    let per_func = all.allocated_bytes.saturating_sub(gaps.allocated_bytes) / n;
+    assert!(per_func < 500, "{per_func} bytes for each function");
 }
 
 /// A full analysis allocates in step with its functions. Two fixes keep it so:

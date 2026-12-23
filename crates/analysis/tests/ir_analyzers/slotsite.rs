@@ -4,9 +4,10 @@
 //! through `rax`. The analysis resolves the site to the import.
 
 use ghidorah_analysis::analyzers::metrics::{ItemKind, worklist};
+use ghidorah_analysis::cfg::{self, EdgeKind};
 use ghidorah_analysis::ctx::UNIT_NULL_TARGET;
 use ghidorah_base::{Address, JumpTableId, WarningCode};
-use ghidorah_db::{CodeUnit, Program};
+use ghidorah_db::{CodeUnit, FlowKind, FlowOverride, Program};
 
 use crate::support::{cached, fid, fixtures};
 
@@ -110,4 +111,60 @@ fn regress_crt_has_no_unresolved_items() {
     }
     assert!(checked >= 30, "only {checked} fixtures");
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Gives the unresolved jumps and calls of `p` from the full CFG and the references of each
+/// unit: the kind, the function entry and the site.
+fn unresolved(p: &Program) -> Vec<(ItemKind, u64, u64)> {
+    let mut out = Vec::new();
+    for f in p.funcs() {
+        let func = f.id();
+        let cfg = cfg::build(p, func).expect("a CFG");
+        for e in &cfg.edges {
+            if e.kind == EdgeKind::IndirectUnresolved {
+                let block = cfg.blocks.iter().find(|b| b.start == e.from);
+                let (at, _) = block.and_then(|b| b.insns.last()).expect("a jump");
+                out.push((ItemKind::UnresolvedJump, func.0.off, *at));
+            }
+        }
+        for (at, _) in cfg.blocks.iter().flat_map(|b| &b.insns) {
+            let CodeUnit::Insn { flow, flags, .. } = p.code_unit(*at).expect("a unit");
+            let site = Address::ram(*at);
+            let known = p.refs_from(site).iter().any(|r| r.value.key.kind.is_call())
+                || p.flow_override(site)
+                    .is_some_and(|f| matches!(f.value, FlowOverride::IndirectTargets(_)))
+                || flags & UNIT_NULL_TARGET != 0;
+            if *flow == FlowKind::ICall && !known {
+                out.push((ItemKind::UnresolvedCall, func.0.off, *at));
+            }
+        }
+    }
+    out.sort_unstable();
+    out
+}
+
+/// The worklist skips the CFG of a function with no indirect jump. Its items stay the items
+/// of the full CFG.
+#[test]
+fn worklist_has_each_unresolved_site_of_the_full_cfg() {
+    let (mut jumps, mut calls) = (0, 0);
+    for f in fixtures().iter().filter(|f| f.tier == "T1") {
+        let p = cached(&f.path);
+        let mut items: Vec<(ItemKind, u64, u64)> = worklist(p)
+            .iter()
+            .filter(|i| matches!(i.kind, ItemKind::UnresolvedJump | ItemKind::UnresolvedCall))
+            .map(|i| (i.kind, i.func.map_or(0, |f| f.0.off), i.at.off))
+            .collect();
+        items.sort_unstable();
+        assert_eq!(items, unresolved(p), "{}", f.path);
+        jumps += items
+            .iter()
+            .filter(|i| i.0 == ItemKind::UnresolvedJump)
+            .count();
+        calls += items
+            .iter()
+            .filter(|i| i.0 == ItemKind::UnresolvedCall)
+            .count();
+    }
+    assert!(jumps > 0 && calls > 0, "{jumps} jumps, {calls} calls");
 }
