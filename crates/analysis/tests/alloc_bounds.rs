@@ -54,6 +54,43 @@ fn assert_linear(what: &str, small: u64, large: u64) {
     );
 }
 
+/// The call edges around one function allocate the same bytes in a program of twice the
+/// size. `func_get` built the graph of the whole program for the edges of one function.
+#[test]
+fn regress_call_graph_around_a_function_reads_only_its_edges() {
+    use ghidorah_analysis::CallGraph;
+
+    let bytes = |n: usize| {
+        // Each function calls the function before it: `call rel32; ret` in 16 bytes. The
+        // first function calls the second one.
+        let mut text = Vec::new();
+        for i in 0..n {
+            let rel: i32 = if i == 0 { 11 } else { -21 };
+            text.push(0xe8);
+            text.extend(rel.to_le_bytes());
+            text.push(0xc3);
+            text.extend([0xcc; 10]);
+        }
+        let mut elf = ElfBuilder::exec()
+            .section(Section::code(".text", &text))
+            .entry(Loc::section(".text", 0));
+        for at in (0..n).map(|i| u64::try_from(i * 16).expect("an offset")) {
+            elf = elf.fde(Fde::frame_pointer(Loc::section(".text", at), 6));
+        }
+        let (binary, mem) = load(&elf.build(), &LoadOpts::AUTO, &Limits::DEFAULT).expect("a load");
+        let mut program = Program::from_binary(binary, mem, &Limits::DEFAULT).expect("a program");
+        Scheduler::new()
+            .run(&mut program, Until::Full, &mut Fuel::new(u64::MAX))
+            .expect("a run");
+        let func = program.funcs().get(100).expect("a function").id();
+        let (graph, stats) = ALLOC.measure(|| CallGraph::around(&program, func));
+        assert_eq!(graph.callees(func).len(), 1, "one callee");
+        assert_eq!(graph.callers_of_func(func).len(), 1, "one caller");
+        stats.allocated_bytes
+    };
+    assert_eq!(bytes(1_000), bytes(2_000), "the cost follows the function");
+}
+
 /// The owned set of the gaps goes in by start. Each function symbol went in after all FDEs,
 /// in the middle of the set, and copied the tail of the set.
 #[test]

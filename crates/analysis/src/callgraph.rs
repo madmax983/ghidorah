@@ -14,11 +14,14 @@
 //! A call to a PLT stub is an edge to the import, not to the stub function. So
 //! [`CallGraph::callers_of_func`] merges the callers of the import into the callers of its
 //! stub or thunk function ([`import_entry`]).
+//!
+//! [`CallGraph::around`] gives only the edges of one function. Its cost depends on the
+//! references of the function and on the imports, not on the references of the program.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ghidorah_base::{Address, FuncId, ImportId};
-use ghidorah_db::{ImportRow, Program};
+use ghidorah_db::{ImportRow, Program, RefKey};
 
 /// Gives the entry of the stub or thunk of an import. A PLT stub of the loader comes first.
 /// Else the entry is the lowest function with the `thunk` flag that jumps through the slot.
@@ -48,7 +51,19 @@ pub enum Callee {
     Import(ImportId),
 }
 
-/// The call graph of a program.
+/// Gives the imports by the addresses that name them: the stub and the EXTERNAL address.
+fn imports_by_addr(program: &Program) -> BTreeMap<Address, &ImportId> {
+    let mut out = BTreeMap::new();
+    for row in program.imports().values() {
+        out.insert(row.ext, &row.id);
+        if let Some(stub) = row.stub {
+            out.insert(stub, &row.id);
+        }
+    }
+    out
+}
+
+/// The call graph of a program, or its part around one function.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CallGraph {
     calls: BTreeMap<FuncId, BTreeMap<Callee, BTreeSet<Address>>>,
@@ -60,13 +75,7 @@ impl CallGraph {
     /// Builds the call graph of `program`.
     #[must_use]
     pub fn build(program: &Program) -> Self {
-        let mut imports: BTreeMap<Address, &ImportId> = BTreeMap::new();
-        for row in program.imports().values() {
-            imports.insert(row.ext, &row.id);
-            if let Some(stub) = row.stub {
-                imports.insert(stub, &row.id);
-            }
-        }
+        let imports = imports_by_addr(program);
         let mut out = Self::default();
         for row in program.imports().values() {
             let entry = import_entry(program, row).map(FuncId);
@@ -76,30 +85,74 @@ impl CallGraph {
         }
         for layer in [program.base(), program.analysis()] {
             for r in layer.refs().iter() {
-                let key = r.value.key;
-                if !key.kind.is_call() {
-                    continue;
-                }
-                let Some(from) = program.owner_of(key.from) else {
-                    continue;
-                };
-                let callee = if let Some(id) = imports.get(&key.to) {
-                    Callee::Import((*id).clone())
-                } else if program.func(FuncId(key.to)).is_some() {
-                    Callee::Func(FuncId(key.to))
-                } else {
-                    continue;
-                };
-                out.callers.entry(callee.clone()).or_default().insert(from);
-                out.calls
-                    .entry(from)
-                    .or_default()
-                    .entry(callee)
-                    .or_default()
-                    .insert(key.from);
+                out.add(program, &imports, r.value.key);
             }
         }
         out
+    }
+
+    /// Builds the edges from and to the function `func` only. The edges to `func` include the
+    /// edges to each import whose stub or thunk it is.
+    ///
+    /// [`Self::callees`] and [`Self::callers_of_func`] of `func` give the same result as in the
+    /// graph of [`Self::build`]. So do the call sites of these edges. Other functions can lack
+    /// edges.
+    #[must_use]
+    pub fn around(program: &Program, func: FuncId) -> Self {
+        let imports = imports_by_addr(program);
+        let mut out = Self::default();
+        let mut entries = vec![func.0];
+        let thunk = program.func(func).map(|f| f.func.flags.thunk);
+        for row in program.imports().values() {
+            // An import with no stub can only have a function with the `thunk` flag as entry.
+            let entry = match thunk {
+                Some(true) => import_entry(program, row),
+                Some(false) => row.stub,
+                None => None,
+            };
+            if entry == Some(func.0) {
+                out.entries.entry(func).or_default().insert(row.id.clone());
+                entries.push(row.ext);
+            }
+        }
+        for to in entries {
+            for r in program.refs_to(to) {
+                out.add(program, &imports, r.value.key);
+            }
+        }
+        for layer in [program.base(), program.analysis()] {
+            let ranges = layer.funcs().get(func).map(|f| f.body.ranges());
+            for range in ranges.unwrap_or_default() {
+                for r in program.refs_in(*range) {
+                    out.add(program, &imports, r.value.key);
+                }
+            }
+        }
+        out
+    }
+
+    /// Adds the edge of the reference `key`: a call from a body to an import or a function.
+    fn add(&mut self, program: &Program, imports: &BTreeMap<Address, &ImportId>, key: RefKey) {
+        if !key.kind.is_call() {
+            return;
+        }
+        let Some(from) = program.owner_of(key.from) else {
+            return;
+        };
+        let callee = if let Some(id) = imports.get(&key.to) {
+            Callee::Import((*id).clone())
+        } else if program.func(FuncId(key.to)).is_some() {
+            Callee::Func(FuncId(key.to))
+        } else {
+            return;
+        };
+        self.callers.entry(callee.clone()).or_default().insert(from);
+        self.calls
+            .entry(from)
+            .or_default()
+            .entry(callee)
+            .or_default()
+            .insert(key.from);
     }
 
     /// Gives the callees of `func` in callee order.

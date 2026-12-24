@@ -1,6 +1,9 @@
 //! The render of one function of `func_get`: the header, the sections within their shares and
 //! the `omitted` and `budgets` members.
 
+use std::cell::OnceCell;
+
+use ghidorah_analysis::CallGraph;
 use ghidorah_base::{BinaryId, ErrorCode, Fuel, FuncId};
 use ghidorah_db::PartKind;
 use ghidorah_json::{Object, Value};
@@ -385,6 +388,7 @@ fn fit_rows(
 /// characters that the full section needs and the characters that the result uses.
 fn render_section(
     job: &Job<'_>,
+    graph: &OnceCell<CallGraph>,
     name: &'static str,
     func: FuncId,
     share: u64,
@@ -398,7 +402,7 @@ fn render_section(
     let (whole, section) = match row_section(job, name, func, fuel, marks) {
         Some(rs) => (rs.value(job, entry, rs.rows.len()), Some(rs)),
         None => (
-            fs::section(&job.render, name, func).unwrap_or(Value::Null),
+            fs::section(&job.render, graph, name, func).unwrap_or(Value::Null),
             None,
         ),
     };
@@ -438,9 +442,11 @@ pub fn one(
             job.mode,
         ))
         .saturating_sub(entry_cost.saturating_mul(count));
+    let graph = OnceCell::new();
     let sections = {
-        let mut render =
-            |name: &'static str, share: u64| render_section(job, name, func, share, fuel, marks);
+        let mut render = |name: &'static str, share: u64| {
+            render_section(job, &graph, name, func, share, fuel, marks)
+        };
         split::split(total, job.include, MIN_SHARE, &mut render)
     };
     let mut omitted = Object::new();
