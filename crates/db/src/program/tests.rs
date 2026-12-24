@@ -568,6 +568,53 @@ fn regress_refs_from_merge_keeps_key_order() {
 }
 
 #[test]
+fn refs_in_reads_the_refs_of_a_range_in_key_order() {
+    let mut p = program("hello.gcc-O2.stripped");
+    let key = |from: u64, to: u64| RefKey {
+        from: ram(from),
+        op_index: 0,
+        to: ram(to),
+        kind: RefType::Read,
+    };
+    let (before, low, high, after) = (
+        key(0x9_0fff, 0x3000),
+        key(0x9_1000, 0x3008),
+        key(0x9_1010, 0x3010),
+        key(0x9_1011, 0x3018),
+    );
+    let analysis = p.layer_mut(Source::Analysis).unwrap();
+    for k in [before, high, after] {
+        let r = Ref {
+            key: k,
+            primary: true,
+        };
+        analysis.refs.add(r, &Origin::analysis()).unwrap();
+    }
+    let base = p.layer_mut(Source::Agent).unwrap();
+    for k in [low, high] {
+        let r = Ref {
+            key: k,
+            primary: true,
+        };
+        base.refs.add(r, &agent()).unwrap();
+    }
+    let range = ghidorah_kernel::Range {
+        first: 0x9_1000,
+        last: 0x9_1010,
+    };
+    let got: Vec<(RefKey, Source)> = p
+        .refs_in(range)
+        .iter()
+        .map(|f| (f.value.key, f.source))
+        .collect();
+    assert_eq!(got, [(low, Source::Agent), (high, Source::Agent)]);
+    for k in [low, high] {
+        let one: Vec<RefKey> = p.refs_from(k.from).iter().map(|f| f.value.key).collect();
+        assert_eq!(one, [k], "refs_in agrees with refs_from");
+    }
+}
+
+#[test]
 fn load_names_escape_bad_utf8_and_drop_long_names() {
     use ghidorah_base::BinText;
     assert_eq!(

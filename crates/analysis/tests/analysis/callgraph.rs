@@ -4,11 +4,11 @@ use std::collections::BTreeSet;
 
 use ghidorah_analysis::{CallGraph, Callee};
 use ghidorah_base::Address;
-use ghidorah_db::Program;
+use ghidorah_db::{Edit, Program, Ref, RefKey, RefType, SessionLabel, Source};
 use ghidorah_json::Value;
 
 use crate::blobs::{BASE, Blob};
-use crate::support::{analyze, analyzed, fid, truth};
+use crate::support::{all_t1, analyze, analyzed, fid, truth};
 
 /// Gives the name of a callee: the import name or the function name.
 fn callee_name(p: &Program, c: &Callee) -> String {
@@ -89,4 +89,75 @@ fn callers_and_sites() {
 
 const fn callee_id() -> ghidorah_base::FuncId {
     fid(BASE + 0x10)
+}
+
+/// Asserts that the graph around each function gives the edges of the full graph.
+fn assert_around(name: &str, p: &Program) {
+    let full = CallGraph::build(p);
+    for f in p.funcs() {
+        let func = f.id();
+        let near = CallGraph::around(p, func);
+        let out = near.callees(func);
+        assert_eq!(out, full.callees(func), "{name}: callees of {func}");
+        for callee in out {
+            assert_eq!(
+                near.sites(func, callee),
+                full.sites(func, callee),
+                "{name}: sites of {func}"
+            );
+        }
+        let into = near.callers_of_func(func);
+        assert_eq!(
+            into,
+            full.callers_of_func(func),
+            "{name}: callers of {func}"
+        );
+        for caller in into {
+            assert_eq!(
+                near.sites_of_func(caller, func),
+                full.sites_of_func(caller, func),
+                "{name}: sites in {caller} of {func}"
+            );
+        }
+    }
+}
+
+#[test]
+fn around_gives_the_edges_of_the_full_graph() {
+    for (name, p) in all_t1() {
+        assert_around(name, p);
+    }
+}
+
+/// An agent reference adds an edge in the base layer. A second one has the key of an analysis
+/// reference, so both layers hold it.
+#[test]
+fn around_reads_the_references_of_both_layers() {
+    // 0x0: call 0x10; ret.  0x10: ret.
+    let mut p = Blob::new().call(0x10).ret().at(0x10).ret().load(Some(0));
+    let _ = analyze(&mut p);
+    let label = SessionLabel::new("test").expect("a label");
+    let mut tx = p
+        .begin("func_edit", Source::Agent, label)
+        .expect("a transaction");
+    let origin = tx.origin().clone();
+    let (main, leaf) = (Address::ram(BASE), Address::ram(BASE + 0x10));
+    for (from, to) in [(main, leaf), (leaf, main)] {
+        let key = RefKey {
+            from,
+            op_index: 0,
+            to,
+            kind: RefType::UnconditionalCall,
+        };
+        let fact = origin.fact(Ref {
+            key,
+            primary: false,
+        });
+        tx.apply(Edit::AddRef { fact }).expect("the edit applies");
+    }
+    tx.commit().expect("the commit");
+    let near = CallGraph::around(&p, fid(BASE));
+    assert_eq!(near.callees(fid(BASE)).len(), 1, "one callee");
+    assert_eq!(near.callers_of_func(fid(BASE)), [fid(BASE + 0x10)]);
+    assert_around("the blob with agent references", &p);
 }
