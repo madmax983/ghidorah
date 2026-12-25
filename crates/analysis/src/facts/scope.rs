@@ -127,6 +127,18 @@ pub fn is_gap(program: &Program, site: Address, flow: FlowKind) -> bool {
     }
 }
 
+/// Gives the gaps of the published body of `func`: its indirect calls and jumps with no target.
+#[must_use]
+pub fn gaps_in(program: &Program, func: FuncId) -> BTreeSet<Address> {
+    let units = crate::fir::units_of(program, func).unwrap_or_default();
+    units
+        .into_iter()
+        .map(|(at, unit)| (Address::ram(at), unit.flow))
+        .filter(|(site, flow)| is_gap(program, *site, *flow))
+        .map(|(site, _)| site)
+        .collect()
+}
+
 /// Tells if the instruction at `at` with the length `len` is a `syscall`.
 fn is_syscall(program: &Program, at: u64, len: u8) -> bool {
     len == 2

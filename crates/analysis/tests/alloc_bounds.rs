@@ -91,6 +91,28 @@ fn regress_call_graph_around_a_function_reads_only_its_edges() {
     assert_eq!(bytes(1_000), bytes(2_000), "the cost follows the function");
 }
 
+/// The gaps of a function with direct code only need no allocation. `xref_list` made a map of
+/// all code units of the program on each call to find its few indirect calls and jumps.
+#[test]
+fn regress_gaps_of_direct_code_allocate_nothing() {
+    use ghidorah_analysis::facts::scope::gaps_in;
+
+    let mut program = functions(100, false);
+    Scheduler::new()
+        .run(&mut program, Until::Full, &mut Fuel::new(u64::MAX))
+        .expect("a run");
+    let ids: Vec<_> = program.funcs().iter().map(|f| f.id()).collect();
+    assert!(ids.len() >= 100, "the functions exist: {}", ids.len());
+    assert!(program.analysis().listing().unit_count() >= 400, "units");
+    let (gaps, stats) = ALLOC.measure(|| {
+        ids.iter()
+            .map(|id| gaps_in(&program, *id).len())
+            .sum::<usize>()
+    });
+    assert_eq!(gaps, 0, "the code is direct");
+    assert_eq!(stats.allocated_bytes, 0, "no set of units");
+}
+
 /// The owned set of the gaps goes in by start. Each function symbol went in after all FDEs,
 /// in the middle of the set, and copied the tail of the set.
 #[test]
