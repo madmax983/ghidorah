@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 
 use ghidorah_analysis::analyzers::gaps;
-use ghidorah_analysis::{RunState, Scheduler, Until};
+use ghidorah_analysis::{BAND_SIGNATURES, RunState, Scheduler, Until};
 use ghidorah_base::{Fuel, Limits};
 use ghidorah_db::Program;
 use ghidorah_loader::{LoadOpts, load};
@@ -123,6 +123,31 @@ fn regress_analysis_allocates_linearly() {
         stats.allocated_bytes
     };
     assert_linear("a full analysis", bytes(5_000), bytes(10_000));
+}
+
+/// A re-analysis from band 800 builds no function IR again. The steps before the publish
+/// allocate less than 1,000 bytes for each function. One IR takes about 12,000 bytes.
+#[test]
+fn regress_signature_restart_builds_no_ir() {
+    const FUNCS: u64 = 2_000;
+    let mut program = functions(FUNCS, false);
+    let mut sched = Scheduler::new();
+    let out = sched
+        .run(&mut program, Until::Full, &mut Fuel::new(u64::MAX))
+        .expect("a run");
+    assert_eq!(out.state, RunState::Complete);
+    sched.restart(BAND_SIGNATURES);
+    let (steps, stats) = ALLOC.measure(|| {
+        std::iter::from_fn(|| sched.step(&program, Until::Full))
+            .take(100)
+            .count()
+    });
+    assert!(steps > 0, "the analyzers of band 800 run again");
+    assert!(
+        stats.allocated_bytes < FUNCS * 1_000,
+        "{} bytes for {FUNCS} functions",
+        stats.allocated_bytes
+    );
 }
 
 /// A `ReplaceAnalysis` commit shares the new set between the program and the log of the

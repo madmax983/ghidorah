@@ -24,7 +24,7 @@ use ghidorah_kernel::RangeSet;
 use crate::AnalysisError;
 use crate::ctx::AnalysisCtx;
 use crate::registry::{self, ANALYZERS, AnalyzerId};
-use crate::spec::{AnalyzerSpec, BAND_TRIAGE, Grain, Trigger};
+use crate::spec::{AnalyzerSpec, BAND_SIGNATURES, BAND_TRIAGE, Grain, Trigger};
 use crate::work::Work;
 
 /// All RAM offsets.
@@ -460,6 +460,10 @@ impl Scheduler {
         let current = self.pending.get_mut(i)?;
         let ranges = unit_of(spec, current);
         take(spec, current);
+        if spec.priority < BAND_SIGNATURES {
+            // The step can change a body, a jump table or a noreturn flag.
+            self.work.body_varargs.clear();
+        }
         let mut ctx = AnalysisCtx::new(program, &mut self.work);
         let step = registry::run(spec.id, &mut ctx, &ranges);
         let (events, requeue, changed) = ctx.finish();
