@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use ghidorah_analysis::code::slot_of;
-use ghidorah_analysis::facts::scope::is_gap;
+use ghidorah_analysis::facts::scope::{gaps_in, is_gap};
 use ghidorah_analysis::{CallGraph, Callee};
 use ghidorah_base::{Address, BinText, ErrorCode, FuncId, ImportId, SyscallId};
 use ghidorah_db::{CodeUnit, ImportRow, Program, Ref, RefKey, RefType};
@@ -327,12 +327,7 @@ pub fn gaps(p: &Program, read: Option<(&[FuncId], &[Address])>) -> Vec<Address> 
     };
     let mut out = BTreeSet::new();
     for f in funcs {
-        for (at, _) in fs::body_units(p, *f) {
-            let site = Address::ram(at);
-            if gap_at(p, site) {
-                out.insert(site);
-            }
-        }
+        out.extend(gaps_in(p, *f));
     }
     out.extend(sites.iter().copied().filter(|s| gap_at(p, *s)));
     out.into_iter().collect()

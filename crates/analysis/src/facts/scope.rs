@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ghidorah_base::{Address, FuncId, Id, ImportId, Limits};
-use ghidorah_db::{CommentKind, FlowKind, FlowOverride, Program, RefKey, RefType};
+use ghidorah_db::{CodeUnit, CommentKind, FlowKind, FlowOverride, Program, RefKey, RefType};
 use ghidorah_kernel::RangeSet;
 
 use super::outcome::Evidence;
@@ -125,6 +125,35 @@ pub fn is_gap(program: &Program, site: Address, flow: FlowKind) -> bool {
         }
         _ => false,
     }
+}
+
+/// Gives the gaps of the published body of `func`: its indirect calls and jumps with no target.
+/// A unit of the analysis layer wins over the base layer.
+///
+/// The walk makes no map of the units. It allocates only for the gaps and their references.
+#[must_use]
+pub fn gaps_in(program: &Program, func: FuncId) -> BTreeSet<Address> {
+    let mut out = BTreeSet::new();
+    let Some(view) = program.func(func) else {
+        return out;
+    };
+    for layer in [program.base(), program.analysis()] {
+        for r in view.func.body.ranges() {
+            for (at, CodeUnit::Insn { flow, .. }) in layer.listing().units_in(*r) {
+                if !matches!(flow, FlowKind::ICall | FlowKind::IJmp) {
+                    continue;
+                }
+                // Read the unit again: the analysis layer can hold another unit at `at`.
+                let site = Address::ram(at);
+                if let Some(CodeUnit::Insn { flow, .. }) = program.code_unit(at)
+                    && is_gap(program, site, *flow)
+                {
+                    out.insert(site);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Tells if the instruction at `at` with the length `len` is a `syscall`.
