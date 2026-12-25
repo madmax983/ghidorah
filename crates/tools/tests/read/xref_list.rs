@@ -15,8 +15,8 @@ use ghidorah_tools::Session;
 use ghidorah_x86::{Flow, Insn, Operand};
 
 use crate::support::{
-    addr_of, all_items, call, call_value, data, fixture, items, json, load_bytes, pe_fixtures,
-    program, root, str_of, t1_fixtures, t2_fixtures, truth, truth_fixtures,
+    addr_of, all_items, analyzed, call, call_value, data, fixture, items, json, load_bytes,
+    pe_fixtures, program, root, str_of, t1_fixtures, t2_fixtures, truth, truth_fixtures,
 };
 
 /// `R_X86_64_64`: a 64-bit absolute address.
@@ -602,6 +602,34 @@ fn regress_xref_from_name_reads_body() {
         calls.iter().any(|i| str_of(i, "to_name") == "qsort@plt"),
         "{main}"
     );
+}
+
+/// The basis of a call names each gap of the program in address order, up to 20 sites. The
+/// expected sites come from the published units of each function and the rule `is_gap`.
+#[test]
+fn xref_basis_has_the_gaps_of_every_function() {
+    let mut open = 0;
+    for name in t1_fixtures().into_iter().chain(t2_fixtures()) {
+        let p = &analyzed(name).program;
+        let mut sites = BTreeSet::new();
+        for f in p.funcs() {
+            for (at, unit) in ghidorah_analysis::fir::units_of(p, f.id()).unwrap_or_default() {
+                if ghidorah_analysis::facts::scope::is_gap(p, Address::ram(at), unit.flow) {
+                    sites.insert(at);
+                }
+            }
+        }
+        let (mut session, _) = fixture(name);
+        let entry = p.funcs().first().expect("a function").id();
+        let args = format!(r#"{{"targets":["{entry}"]}}"#);
+        let (complete, unresolved) = basis_of(&call(&mut session, "xref_list", &args));
+        let shown: Vec<u64> = unresolved.iter().map(|a| addr_of(a)).collect();
+        let want: Vec<u64> = sites.iter().copied().take(20).collect();
+        assert_eq!(shown, want, "{name}");
+        assert_eq!(complete, sites.is_empty(), "{name}");
+        open += sites.len();
+    }
+    assert!(open > 20, "the fixtures have gaps: {open}");
 }
 
 #[test]
