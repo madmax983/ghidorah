@@ -101,7 +101,11 @@ fn regress_gaps_of_direct_code_allocate_nothing() {
     Scheduler::new()
         .run(&mut program, Until::Full, &mut Fuel::new(u64::MAX))
         .expect("a run");
-    let ids: Vec<_> = program.funcs().iter().map(|f| f.id()).collect();
+    let ids: Vec<_> = program
+        .funcs()
+        .iter()
+        .map(ghidorah_db::FuncView::id)
+        .collect();
     assert!(ids.len() >= 100, "the functions exist: {}", ids.len());
     assert!(program.analysis().listing().unit_count() >= 400, "units");
     let (gaps, stats) = ALLOC.measure(|| {
