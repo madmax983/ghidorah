@@ -154,14 +154,29 @@ pub(crate) fn build(program: &Program, imports: &Imports, func: FuncId) -> Optio
     let body = &view.func.body;
     let units = crate::fir::units_of(program, func)?;
     let mut s = Scope::default();
+    // Read the references of the body with one range walk for each body range. The units
+    // and the references are in address order, so one cursor gives the references of a unit.
+    let all: Vec<_> = body
+        .ranges()
+        .iter()
+        .flat_map(|r| program.refs_in(*r))
+        .collect();
+    let mut next = 0;
     for (at, unit) in &units {
         let site = Address::ram(*at);
-        let refs = program.refs_from(site);
+        while all.get(next).is_some_and(|r| r.value.key.from < site) {
+            next += 1;
+        }
+        let start = next;
+        while all.get(next).is_some_and(|r| r.value.key.from == site) {
+            next += 1;
+        }
+        let refs = all.get(start..next).unwrap_or_default();
         s.cost = s
             .cost
             .saturating_add(1)
             .saturating_add(u64::try_from(refs.len()).unwrap_or(u64::MAX));
-        for r in &refs {
+        for r in refs {
             let key = r.value.key;
             s.refs.push(key);
             let leaves = is_jump(key.kind) && !holds(body, key.to);
