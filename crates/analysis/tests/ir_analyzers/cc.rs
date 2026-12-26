@@ -109,6 +109,74 @@ fn varargs_matches_recover() {
     assert!(flagged >= 6, "{flagged} varargs functions");
 }
 
+/// `prologue::can_be_varargs` gives `true` for each function with the varargs flag, so the
+/// analyzer can skip the IR of the others. It gives `false` for most functions.
+#[test]
+fn can_be_varargs_holds_every_varargs_function() {
+    let mut paths: Vec<String> = fixtures().into_iter().map(|f| f.path).collect();
+    paths.push("fixtures/bin/pe/pe_main.exe".to_owned());
+    let (mut total, mut flagged, mut kept) = (0usize, 0usize, 0usize);
+    for path in &paths {
+        let p = cached(path);
+        for view in p.funcs() {
+            let Ok(ir) = fir::build(p, view.id(), &Opts::DEFAULT, &mut Fuel::new(1_000_000)) else {
+                continue;
+            };
+            for conv in [&SYSV_X86_64, &MS_X64] {
+                let can = cc::prologue::can_be_varargs(p, ir.entry(), &ir.units, conv);
+                let flag = cc::varargs(&ir, conv);
+                assert!(can || !flag, "{path} {:?} {}", view.id(), conv.name);
+                total += 1;
+                flagged += usize::from(flag);
+                kept += usize::from(can);
+            }
+        }
+    }
+    assert!(flagged >= 6, "{flagged} varargs functions");
+    assert!(kept * 5 <= total, "{kept} of {total} functions need an IR");
+}
+
+/// Each form of the two varargs rules in an entry block gives `true`.
+#[test]
+fn can_be_varargs_reads_each_store_and_test_form() {
+    let cases: [(&[u8], bool, bool); 7] = [
+        // test al, al; ret
+        (&[0x84, 0xc0, 0xc3], true, true),
+        // mov [rsp-16], r8; mov [rsp-8], r9; ret
+        (
+            &[
+                0x4c, 0x89, 0x44, 0x24, 0xf0, 0x4c, 0x89, 0x4c, 0x24, 0xf8, 0xc3,
+            ],
+            true,
+            true,
+        ),
+        // push r9; push r8; pop r8; pop r9; ret
+        (
+            &[0x41, 0x51, 0x41, 0x50, 0x41, 0x58, 0x41, 0x59, 0xc3],
+            true,
+            true,
+        ),
+        // test eax, eax; ret
+        (&[0x85, 0xc0, 0xc3], false, false),
+        // test ah, ah; ret
+        (&[0x84, 0xe4, 0xc3], false, false),
+        // mov [rsp-8], r8; ret
+        (&[0x4c, 0x89, 0x44, 0x24, 0xf8, 0xc3], false, false),
+        // jmp +0; test al, al; ret: the test is not in the entry block
+        (&[0xeb, 0x00, 0x84, 0xc0, 0xc3], false, false),
+    ];
+    for (code, can, flag) in cases {
+        let mut p = crate::blob::load(code, 0);
+        let _ = analyze(&mut p);
+        let ir = fir_of(&p, crate::blob::BASE);
+        let got = cc::prologue::can_be_varargs(&p, ir.entry(), &ir.units, &SYSV_X86_64);
+        assert_eq!(got, can, "{code:02x?}");
+        assert_eq!(cc::varargs(&ir, &SYSV_X86_64), flag, "{code:02x?}");
+        let published = p.func(fid(crate::blob::BASE)).expect("a function");
+        assert_eq!(published.func.flags.varargs, flag, "{code:02x?}");
+    }
+}
+
 #[test]
 fn regress_shlx_prototype_two_params() {
     // shlx rax, rdi, rsi; ret

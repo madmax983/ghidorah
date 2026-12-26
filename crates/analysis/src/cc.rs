@@ -28,6 +28,8 @@
 //! the highest used slot of both lists, and a stack parameter means that all four register
 //! slots are parameters.
 
+pub mod prologue;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use ghidorah_base::{Fuel, FuncId};
@@ -42,7 +44,6 @@ use ghidorah_x86::Mnem;
 
 use crate::ctx::AnalysisCtx;
 use crate::fir::{FirError, FuncIr};
-use crate::irfacts::work_ir;
 use crate::registry::AnalyzerId;
 use crate::spec::{AnalyzerSpec, Grain, Step, Trigger};
 
@@ -543,9 +544,6 @@ pub fn params(
     Ok((f.params, f.source))
 }
 
-/// The fuel of one function IR of the analyzer.
-const IR_FUEL: u64 = 1_000_000;
-
 /// Runs one step over `ranges`: each function that the ranges touch gets its varargs flag
 /// again.
 pub fn run(ctx: &mut AnalysisCtx<'_>, ranges: &RangeSet) -> Step {
@@ -557,16 +555,12 @@ pub fn run(ctx: &mut AnalysisCtx<'_>, ranges: &RangeSet) -> Step {
     let mut work = 1u64;
     for entry in ctx.touching(ranges) {
         work = work.saturating_add(1);
-        let varargs = match crate::fir::callsite::known_varargs(program, entry) {
-            Some(v) => v,
-            None => match work_ir(ctx, entry, &mut Fuel::new(IR_FUEL)) {
-                Ok(ir) => {
-                    work = work.saturating_add(u64::try_from(ir.units.len()).unwrap_or(0));
-                    varargs(&ir, conv)
-                }
-                Err(_) => false,
-            },
-        };
+        let known = crate::fir::callsite::known_varargs(program, entry);
+        let varargs = known.unwrap_or_else(|| {
+            let found = prologue::recovered(ctx, entry, conv);
+            work = work.saturating_add(found.units);
+            found.varargs
+        });
         if ctx.ir().varargs.contains(&entry) != varargs {
             let ir = ctx.ir_mut();
             if varargs {

@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 
 use ghidorah_analysis::analyzers::gaps;
-use ghidorah_analysis::{RunState, Scheduler, Until};
+use ghidorah_analysis::{AnalyzerId, RunState, Scheduler, Until};
 use ghidorah_base::{Fuel, Limits};
 use ghidorah_db::Program;
 use ghidorah_loader::{LoadOpts, load};
@@ -454,5 +454,29 @@ fn regress_stack_track_allocates_per_frame() {
     assert!(
         passes <= copy + 3 * blocks,
         "stack::track allocates {passes} times for {blocks} blocks; a frame copy is {copy}"
+    );
+}
+
+/// The varargs flag depends only on the entry block. `CallingConvention` built the IR of each
+/// function for it. The step over 2,000 small functions allocated 24.1 MB.
+#[test]
+fn regress_varargs_flag_builds_no_ir_for_plain_code() {
+    let program = functions(2_000, false);
+    let mut scheduler = Scheduler::new();
+    let (mut runs, mut bytes) = (0, 0);
+    loop {
+        let (ran, stats) = ALLOC.measure(|| scheduler.step(&program, Until::Full));
+        let Some(ran) = ran else {
+            break;
+        };
+        if ran.analyzer == AnalyzerId::CallingConvention {
+            runs += 1;
+            bytes += stats.allocated_bytes;
+        }
+    }
+    assert!(runs > 0, "the analyzer runs");
+    assert!(
+        bytes <= 2_000 * 1_000,
+        "CallingConvention allocates {bytes} bytes for 2,000 plain functions"
     );
 }
