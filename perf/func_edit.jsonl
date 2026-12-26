@@ -1,0 +1,13 @@
+{"id":0,"tool":"binary_load","args":{"path":"large.gcc-O2"}}
+{"id":1,"tool":"func_edit","args":{"action":"set_noreturn","target":"0x2e50","noreturn":false}}
+{"id":2,"tool":"func_edit","args":{"action":"add_ref","ref":{"from":"0x3910","to":"0x2e50","kind":"data"}}}
+{"id":3,"tool":"func_edit","args":{"action":"set_noreturn","target":"0x4660","noreturn":false}}
+{"id":4,"tool":"func_edit","args":{"action":"add_ref","ref":{"from":"0x5330","to":"0x2e50","kind":"data"}}}
+{"id":5,"tool":"func_edit","args":{"action":"set_noreturn","target":"0x61e0","noreturn":false}}
+{"id":6,"tool":"func_edit","args":{"action":"add_ref","ref":{"from":"0x6fb0","to":"0x2e50","kind":"data"}}}
+{"id":7,"tool":"func_edit","args":{"action":"set_noreturn","target":"0x7df0","noreturn":false}}
+{"id":8,"tool":"func_edit","args":{"action":"add_ref","ref":{"from":"0x8d90","to":"0x2e50","kind":"data"}}}
+{"id":9,"tool":"func_edit","args":{"action":"set_noreturn","target":"0x9d00","noreturn":false}}
+{"id":10,"tool":"func_edit","args":{"action":"add_ref","ref":{"from":"0xa8a0","to":"0x2e50","kind":"data"}}}
+{"id":11,"tool":"func_edit","args":{"action":"set_noreturn","target":"0xb5d0","noreturn":false}}
+{"id":12,"tool":"func_edit","args":{"action":"add_ref","ref":{"from":"0xc460","to":"0x2e50","kind":"data"}}}
