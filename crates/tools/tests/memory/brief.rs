@@ -213,6 +213,39 @@ fn brief_lists_own_session_edits_first() {
     );
 }
 
+/// The counts of a brief cover every note and every change, and each list shows the newest 10
+/// rows.
+#[test]
+fn brief_counts_more_rows_than_it_shows() {
+    let (mut session, _) = fixture(STRIPPED);
+    for i in 0..13u64 {
+        for kind in ["todo", "finding"] {
+            let args = format!(
+                r#"{{"kind":"{kind}","text":"Text {i}.","at":"{:#x}"}}"#,
+                0x1080 + i * 4
+            );
+            let note = call(&mut session, "note_write", &args);
+            assert_eq!(code(&note), "", "{note}");
+        }
+    }
+    let texts =
+        |rows: &[Value]| -> Vec<String> { rows.iter().map(|n| str_of(n, "text")).collect() };
+    let newest: Vec<String> = (3..13).rev().map(|i| format!("Text {i}.")).collect();
+    let brief = call(&mut session, "session_brief", r#"{"max_chars":60000}"#);
+    let d = data(&brief);
+    assert_eq!(int_at(d, "/open_notes/todo"), 13, "{brief}");
+    assert_eq!(int_at(d, "/open_notes/total"), 13, "{brief}");
+    assert_eq!(int_at(d, "/changed_since_last_brief/count"), 26, "{brief}");
+    let top = d
+        .pointer("/open_notes/top")
+        .and_then(Value::as_array)
+        .map(<[Value]>::to_vec)
+        .unwrap_or_default();
+    assert_eq!(texts(&top), newest, "{brief}");
+    assert_eq!(texts(&list(&brief, "recent_findings")), newest, "{brief}");
+    assert_eq!(list(&brief, "recent_edits").len(), 10, "{brief}");
+}
+
 #[test]
 fn brief_marks_and_changes() {
     let (mut session, id) = fixture(STRIPPED);

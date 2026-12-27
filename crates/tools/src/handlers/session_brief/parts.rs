@@ -1,5 +1,4 @@
-//! The parts of a brief: the facts of one binary at full length and their render with a row
-//! cap.
+//! The parts of a brief: the facts of one binary and their render with a row cap.
 //!
 //! | Part | Order |
 //! |---|---|
@@ -22,6 +21,10 @@ use crate::envelope::AnalysisState;
 use crate::handlers::func_sections::{addr, safe};
 use crate::session::OpenBinary;
 
+/// The largest number of rows that a brief makes for one list. A list shows at most
+/// [`MAX_ROWS`] rows. The row after them tells [`Facts::cuts`] that the list is longer.
+const MADE_ROWS: usize = MAX_ROWS + 1;
+
 /// One orphaned fact.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Orphan {
@@ -35,7 +38,8 @@ pub(super) struct Orphan {
     pub lost_function: bool,
 }
 
-/// The facts of one brief at full length.
+/// The facts of one brief. The counts cover all facts. The lists of notes, findings, edits and
+/// weak names hold at most [`MADE_ROWS`] rows.
 #[derive(Debug, Clone)]
 pub(super) struct Facts {
     /// The binary of the brief.
@@ -263,19 +267,22 @@ impl Facts {
                     ])
                 })
             })
+            .take(MADE_ROWS)
             .collect();
         Self {
             binary_id: b.id.to_string(),
             binaries,
             progress: progress(p),
             open_counts,
-            open_notes: open.iter().map(|n| note_row(n)).collect(),
+            open_notes: open.iter().take(MADE_ROWS).map(|n| note_row(n)).collect(),
             findings: newest(p, |n| n.kind == NoteKind::Finding)
                 .iter()
+                .take(MADE_ROWS)
                 .map(|n| note_row(n))
                 .collect(),
             edits: own_first(changes(history, p, Rev(0)), label)
                 .iter()
+                .take(MADE_ROWS)
                 .map(edit_row)
                 .collect(),
             changed: (since.0, by_kind),
