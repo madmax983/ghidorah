@@ -36,7 +36,7 @@
 mod items;
 mod sites;
 
-use ghidorah_analysis::CallGraph;
+use ghidorah_analysis::CallEdges;
 use ghidorah_json::{Object, Value};
 
 use super::func_sections::{self as fs, Namer};
@@ -201,7 +201,7 @@ fn run(session: &mut Session, args: &Args, ctx: &mut Ctx) -> Result<Payload, Too
     let max = usize::try_from(args.int("max_nodes").unwrap_or(200)).unwrap_or(200);
     let mut extra = Object::new();
     if depth > 1 {
-        let graph = CallGraph::build(p);
+        let graph = CallEdges::new(p);
         extra.push("edges", sites::edges(&graph, &found.starts, to, depth, max));
     }
     let read = (!to).then_some((found.bodies.as_slice(), found.sites.as_slice()));

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use ghidorah_analysis::{CallGraph, Callee};
+use ghidorah_analysis::{CallEdges, CallGraph, Callee};
 use ghidorah_base::Address;
 use ghidorah_db::{Edit, Program, Ref, RefKey, RefType, SessionLabel, Source};
 use ghidorah_json::Value;
@@ -91,9 +91,38 @@ const fn callee_id() -> ghidorah_base::FuncId {
     fid(BASE + 0x10)
 }
 
-/// Asserts that the graph around each function gives the edges of the full graph.
+/// Asserts that the edges on demand are the edges of the full graph, for each function and
+/// each import.
+fn assert_edges(name: &str, p: &Program, full: &CallGraph) {
+    let edges = CallEdges::new(p);
+    for f in p.funcs() {
+        let func = f.id();
+        let out = edges.callees(func);
+        assert!(
+            out.iter().eq(full.callees(func)),
+            "{name}: callees of {func}"
+        );
+        assert_eq!(
+            edges.callers(&Callee::Func(func)),
+            full.callers_of_func(func),
+            "{name}: callers of {func}"
+        );
+    }
+    for id in p.imports().keys() {
+        let node = Callee::Import(id.clone());
+        assert_eq!(
+            edges.callers(&node),
+            full.callers(&node),
+            "{name}: callers of {id}"
+        );
+    }
+}
+
+/// Asserts that the graph around each function gives the edges of the full graph. The edges
+/// on demand must be the same too.
 fn assert_around(name: &str, p: &Program) {
     let full = CallGraph::build(p);
+    assert_edges(name, p, &full);
     for f in p.funcs() {
         let func = f.id();
         let near = CallGraph::around(p, func);

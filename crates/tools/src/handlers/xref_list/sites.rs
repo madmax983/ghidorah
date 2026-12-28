@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use ghidorah_analysis::code::slot_of;
 use ghidorah_analysis::facts::scope::is_gap;
-use ghidorah_analysis::{CallGraph, Callee};
+use ghidorah_analysis::{CallEdges, Callee};
 use ghidorah_base::{Address, BinText, ErrorCode, FuncId, ImportId, SyscallId};
 use ghidorah_db::{CodeUnit, ImportRow, Program, Ref, RefKey, RefType};
 use ghidorah_json::Value;
@@ -252,7 +252,7 @@ pub fn resolve_all(p: &Program, inputs: &[Value], family: Family, inactive: &Ina
 }
 
 /// Gives the call-graph edges from the start nodes, `depth` levels, at most `max` functions.
-pub fn edges(graph: &CallGraph, start: &[Callee], to: bool, depth: u64, max: usize) -> Value {
+pub fn edges(graph: &CallEdges<'_>, start: &[Callee], to: bool, depth: u64, max: usize) -> Value {
     let mut seen: BTreeSet<Callee> = start.iter().cloned().collect();
     let mut level: Vec<Callee> = start.to_vec();
     let mut out = Vec::new();
@@ -260,11 +260,8 @@ pub fn edges(graph: &CallGraph, start: &[Callee], to: bool, depth: u64, max: usi
         let mut next = Vec::new();
         for node in &level {
             let pairs: Vec<(Callee, Callee)> = if to {
-                let callers = match node {
-                    Callee::Func(f) => graph.callers_of_func(*f),
-                    Callee::Import(_) => graph.callers(node),
-                };
-                callers
+                graph
+                    .callers(node)
                     .into_iter()
                     .map(|c| (Callee::Func(c), node.clone()))
                     .collect()
@@ -272,7 +269,7 @@ pub fn edges(graph: &CallGraph, start: &[Callee], to: bool, depth: u64, max: usi
                 graph
                     .callees(*f)
                     .into_iter()
-                    .map(|c| (node.clone(), c.clone()))
+                    .map(|c| (node.clone(), c))
                     .collect()
             } else {
                 Vec::new()

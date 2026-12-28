@@ -62,7 +62,7 @@ use std::fmt;
 
 use ghidorah_db::{CodecError, EditError, Invalid, TxError};
 
-pub use callgraph::{CallGraph, Callee};
+pub use callgraph::{CallEdges, CallGraph, Callee};
 pub use cfg::{Block, CfgViolation, Edge, EdgeKind, FuncCfg};
 pub use ctx::{AnalysisCtx, Body, Summary, UnitRec};
 pub use fir::{FirError, FuncIr};

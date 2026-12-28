@@ -17,7 +17,10 @@
 //!
 //! [`CallGraph::around`] gives only the edges of one function. Its cost depends on the
 //! references of the function and on the imports, not on the references of the program.
+//!
+//! [`CallEdges`] reads the edges of each node on demand, for a walk that starts at a few nodes.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ghidorah_base::{Address, FuncId, ImportId};
@@ -61,6 +64,24 @@ fn imports_by_addr(program: &Program) -> BTreeMap<Address, &ImportId> {
         }
     }
     out
+}
+
+/// Gives the edge of the reference `key`: a call from a body to an import or a function.
+fn edge(
+    program: &Program,
+    imports: &BTreeMap<Address, &ImportId>,
+    key: RefKey,
+) -> Option<(FuncId, Callee)> {
+    if !key.kind.is_call() {
+        return None;
+    }
+    let from = program.owner_of(key.from)?;
+    let callee = if let Some(id) = imports.get(&key.to) {
+        Callee::Import((*id).clone())
+    } else {
+        Callee::Func(program.func(FuncId(key.to))?.id())
+    };
+    Some((from, callee))
 }
 
 /// The call graph of a program, or its part around one function.
@@ -131,19 +152,9 @@ impl CallGraph {
         out
     }
 
-    /// Adds the edge of the reference `key`: a call from a body to an import or a function.
+    /// Adds the edge of the reference `key`, if it has one.
     fn add(&mut self, program: &Program, imports: &BTreeMap<Address, &ImportId>, key: RefKey) {
-        if !key.kind.is_call() {
-            return;
-        }
-        let Some(from) = program.owner_of(key.from) else {
-            return;
-        };
-        let callee = if let Some(id) = imports.get(&key.to) {
-            Callee::Import((*id).clone())
-        } else if program.func(FuncId(key.to)).is_some() {
-            Callee::Func(FuncId(key.to))
-        } else {
+        let Some((from, callee)) = edge(program, imports, key) else {
             return;
         };
         self.callers.entry(callee.clone()).or_default().insert(from);
@@ -233,5 +244,96 @@ impl CallGraph {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+}
+
+/// The call edges of a program, read on demand.
+///
+/// Each query gives the same result as the graph of [`CallGraph::build`]. Its cost depends on
+/// the references of the node, not on the references of the program.
+#[derive(Debug)]
+pub struct CallEdges<'p> {
+    program: &'p Program,
+    imports: BTreeMap<Address, &'p ImportId>,
+    entries: OnceCell<BTreeMap<Address, Vec<&'p ImportId>>>,
+}
+
+impl<'p> CallEdges<'p> {
+    /// Makes the reader of the call edges of `program`.
+    #[must_use]
+    pub fn new(program: &'p Program) -> Self {
+        Self {
+            program,
+            imports: imports_by_addr(program),
+            entries: OnceCell::new(),
+        }
+    }
+
+    /// Adds the callers of `callee` that call through the address `to`.
+    fn callers_at(&self, to: Address, callee: &Callee, out: &mut BTreeSet<FuncId>) {
+        for r in self.program.refs_to(to) {
+            if let Some((from, node)) = edge(self.program, &self.imports, r.value.key)
+                && node == *callee
+            {
+                out.insert(from);
+            }
+        }
+    }
+
+    /// Adds the callers of the import `id`: the callers of each address that names it.
+    fn import_callers(&self, id: &ImportId, out: &mut BTreeSet<FuncId>) {
+        let node = Callee::Import(id.clone());
+        for (to, _) in self.imports.iter().filter(|(_, i)| **i == id) {
+            self.callers_at(*to, &node, out);
+        }
+    }
+
+    /// Gives the callers of `callee` in entry order. The callers of a stub or thunk function
+    /// include the callers of its import.
+    #[must_use]
+    pub fn callers(&self, callee: &Callee) -> Vec<FuncId> {
+        let mut out = BTreeSet::new();
+        match callee {
+            Callee::Import(id) => self.import_callers(id, &mut out),
+            Callee::Func(f) => {
+                self.callers_at(f.0, callee, &mut out);
+                for id in self.entries().get(&f.0).into_iter().flatten() {
+                    self.import_callers(id, &mut out);
+                }
+            }
+        }
+        out.into_iter().collect()
+    }
+
+    /// Gives the imports by the entry of their stub or thunk.
+    fn entries(&self) -> &BTreeMap<Address, Vec<&'p ImportId>> {
+        self.entries.get_or_init(|| {
+            let mut out: BTreeMap<Address, Vec<&ImportId>> = BTreeMap::new();
+            for row in self.program.imports().values() {
+                if let Some(at) = import_entry(self.program, row) {
+                    out.entry(at).or_default().push(&row.id);
+                }
+            }
+            out
+        })
+    }
+
+    /// Gives the callees of `func` in callee order.
+    #[must_use]
+    pub fn callees(&self, func: FuncId) -> Vec<Callee> {
+        let mut out = BTreeSet::new();
+        for layer in [self.program.base(), self.program.analysis()] {
+            let ranges = layer.funcs().get(func).map(|f| f.body.ranges());
+            for range in ranges.unwrap_or_default() {
+                for r in self.program.refs_in(*range) {
+                    if let Some((from, node)) = edge(self.program, &self.imports, r.value.key)
+                        && from == func
+                    {
+                        out.insert(node);
+                    }
+                }
+            }
+        }
+        out.into_iter().collect()
     }
 }
