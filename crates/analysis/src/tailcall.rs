@@ -101,7 +101,8 @@ pub struct Candidate {
     pub before_entry: bool,
     /// Only this jump of the source reaches the target: no other branch and no fall-through.
     pub jump_only: bool,
-    /// The code at the target obeys the calling convention.
+    /// The code at the target obeys the calling convention. The analyzer tests it only when
+    /// the other fields allow a tail call.
     pub conv: bool,
 }
 
@@ -244,16 +245,27 @@ fn func_candidate(ctx: &AnalysisCtx<'_>, target: u64, heights: &mut Heights) -> 
         };
         returns_into_source |= shares(target, from) || shares(from, target);
     }
-    Candidate {
+    let c = Candidate {
         target,
         is_func: true,
         fde_only: cold_shape(ctx, target),
         called: !ctx.call_sites(target).is_empty(),
         jumps,
         returns_into_source,
-        conv: conv_at(ctx, target, target),
         ..Candidate::default()
-    }
+    };
+    with_conv(ctx, target, c)
+}
+
+/// Gives the candidate `c` in the body of `owner` with its `conv` flag.
+///
+/// Only a tail call needs the flag, and its test builds a function IR. When [`decide`] gives
+/// another decision for a `true` flag, the flag stays `false` with no test. The decision is
+/// the same for both values then.
+fn with_conv(ctx: &AnalysisCtx<'_>, owner: u64, mut c: Candidate) -> Candidate {
+    c.conv = true;
+    c.conv = decide(&c) == Decision::TailCall && conv_at(ctx, owner, c.target);
+    c
 }
 
 /// Tells if the code at `root` in the body of `owner` obeys the calling convention.
@@ -304,7 +316,7 @@ fn body_candidates(
         if !(outside || no_extent && head) {
             continue;
         }
-        out.push(Candidate {
+        let c = Candidate {
             target: t,
             jumps: vec![Jump {
                 site,
@@ -317,9 +329,9 @@ fn body_candidates(
             endbr,
             before_entry,
             jump_only,
-            conv: conv_at(ctx, entry, t),
             ..Candidate::default()
-        });
+        };
+        out.push(with_conv(ctx, entry, c));
     }
     out
 }
