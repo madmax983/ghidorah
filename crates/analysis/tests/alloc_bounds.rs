@@ -125,6 +125,25 @@ fn regress_analysis_allocates_linearly() {
     assert_linear("a full analysis", bytes(5_000), bytes(10_000));
 }
 
+/// `TailCallsAndParts` builds a function IR for the calling convention only when a tail call
+/// is possible. It built one for each function with only an FDE, also with no jump to it.
+/// 2,000 functions allocated 75.2 MB with these builds; now 49.2 MB.
+#[test]
+fn regress_tail_calls_build_no_ir_without_a_jump() {
+    let mut program = functions(2_000, false);
+    let ((), stats) = ALLOC.measure(|| {
+        Scheduler::new()
+            .run(&mut program, Until::Full, &mut Fuel::new(u64::MAX))
+            .map(drop)
+            .expect("a run");
+    });
+    assert!(
+        stats.allocated_bytes <= 62_000_000,
+        "a full analysis allocates {} bytes for 2,000 functions",
+        stats.allocated_bytes
+    );
+}
+
 /// A `ReplaceAnalysis` commit shares the new set between the program and the log of the
 /// transaction. A copy of the set for the program allocated as many bytes as the set.
 #[test]
