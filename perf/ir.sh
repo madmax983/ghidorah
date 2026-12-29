@@ -1,5 +1,6 @@
 #!/bin/sh
-# Deterministic counters for `ghidorah call binary_load` on the large fixture.
+# Deterministic counters for `ghidorah call binary_load` on a large fixture.
+# Set IR_FIXTURE to the name of a file of fixtures/bin. The default is large.gcc-O2.
 # Prints callgrind instructions (Ir) and memcheck heap-allocation counts. No clock.
 # Each run uses a private XDG_DATA_HOME, so the result does not depend on earlier runs.
 #   cold: the project does not exist (load, analysis, project write).
@@ -14,7 +15,7 @@ fix="$root/fixtures/bin"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-req="{\"path\":\"$fix/large.gcc-O2\"}"
+req="{\"path\":\"$fix/${IR_FIXTURE:-large.gcc-O2}\"}"
 count() { # label, state (cold|warm), then the command
   label=$1; state=$2; shift 2
   for tool in callgrind memcheck; do
