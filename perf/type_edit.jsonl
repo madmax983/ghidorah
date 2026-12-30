@@ -1,0 +1,21 @@
+{"id":0,"tool":"binary_load","args":{"path":"large.gcc-O2"}}
+{"id":1,"tool":"type_edit","args":{"target":"0x2e50","signature":"int f(int a, char *b)"}}
+{"id":2,"tool":"type_edit","args":{"target":"0x3550","signature":"void f(void *p, unsigned long n)"}}
+{"id":3,"tool":"type_edit","args":{"target":"0x3c90","signature":"long f(long a, long b, long c)"}}
+{"id":4,"tool":"type_edit","args":{"target":"0x4500","signature":"int f(const char *fmt, ...)"}}
+{"id":5,"tool":"type_edit","args":{"target":"0x4c80","signature":"int f(int a, char *b)"}}
+{"id":6,"tool":"type_edit","args":{"target":"0x55f0","signature":"void f(void *p, unsigned long n)"}}
+{"id":7,"tool":"type_edit","args":{"target":"0x5fc0","signature":"long f(long a, long b, long c)"}}
+{"id":8,"tool":"type_edit","args":{"target":"0x6850","signature":"int f(const char *fmt, ...)"}}
+{"id":9,"tool":"type_edit","args":{"target":"0x7180","signature":"int f(int a, char *b)"}}
+{"id":10,"tool":"type_edit","args":{"target":"0x7af0","signature":"void f(void *p, unsigned long n)"}}
+{"id":11,"tool":"type_edit","args":{"target":"0x82c0","signature":"long f(long a, long b, long c)"}}
+{"id":12,"tool":"type_edit","args":{"target":"0x8df0","signature":"int f(const char *fmt, ...)"}}
+{"id":13,"tool":"type_edit","args":{"target":"0x9820","signature":"int f(int a, char *b)"}}
+{"id":14,"tool":"type_edit","args":{"target":"0xa080","signature":"void f(void *p, unsigned long n)"}}
+{"id":15,"tool":"type_edit","args":{"target":"0xa850","signature":"long f(long a, long b, long c)"}}
+{"id":16,"tool":"type_edit","args":{"target":"0xaff0","signature":"int f(const char *fmt, ...)"}}
+{"id":17,"tool":"type_edit","args":{"target":"0xb880","signature":"int f(int a, char *b)"}}
+{"id":18,"tool":"type_edit","args":{"target":"0xc320","signature":"void f(void *p, unsigned long n)"}}
+{"id":19,"tool":"type_edit","args":{"target":"0xcc20","signature":"long f(long a, long b, long c)"}}
+{"id":20,"tool":"type_edit","args":{"target":"0xd610","signature":"int f(const char *fmt, ...)"}}
