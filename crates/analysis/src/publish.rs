@@ -205,6 +205,32 @@ fn bit(j: usize) -> u64 {
         .unwrap_or(0)
 }
 
+/// A search of records by key that tries the last found record first.
+///
+/// The code units of a function are neighbors in key order, and each one names the same
+/// owner function. So most searches of [`order`] end at the first compare.
+struct Finder<'a> {
+    records: &'a [Rec<'a>],
+    last: usize,
+}
+
+impl<'a> Finder<'a> {
+    const fn new(records: &'a [Rec<'a>]) -> Self {
+        Self { records, last: 0 }
+    }
+
+    /// Gives the position of the record of `key`.
+    fn position(&mut self, key: &FactKey) -> Option<usize> {
+        let last = self.records.get(self.last);
+        if last.is_some_and(|r| r.cmp_key(key).is_eq()) {
+            return Some(self.last);
+        }
+        let found = self.records.binary_search_by(|r| r.cmp_key(key)).ok()?;
+        self.last = found;
+        Some(found)
+    }
+}
+
 /// Gives the creation order of each fact and a mask of its kept premises, by the position of
 /// the fact in key order. Bit `j` of the mask keeps premise `j`. A walk in key order visits
 /// the premises of each fact first. A premise outside the set and the inputs goes, and so
@@ -221,14 +247,14 @@ fn order(p: &Program, records: &[Rec<'_>]) -> Vec<(u64, u64)> {
         Done,
     }
     let inputs = Inputs::of(p);
-    let at = |q: &FactKey| records.binary_search_by(|r| r.cmp_key(q)).ok();
+    let mut finder = Finder::new(records);
     let mut out: Vec<(u64, u64)> = records
         .iter()
         .map(|r| {
             let mask = (0..r.premise_count()).fold(0u64, |m, j| {
                 let kept = r
                     .premise(j)
-                    .is_some_and(|q| at(&q).is_some() || inputs.holds(p, &q));
+                    .is_some_and(|q| finder.position(&q).is_some() || inputs.holds(p, &q));
                 if kept { m | bit(j) } else { m }
             });
             (0, mask)
@@ -236,6 +262,8 @@ fn order(p: &Program, records: &[Rec<'_>]) -> Vec<(u64, u64)> {
         .collect();
     let mut marks = vec![Mark::New; records.len()];
     let mut next = 0u64;
+    // Each walk leaves the stack empty, so one stack serves every root.
+    let mut stack: Vec<(usize, usize)> = Vec::new();
     for root in 0..records.len() {
         if marks.get(root) != Some(&Mark::New) {
             continue;
@@ -243,11 +271,11 @@ fn order(p: &Program, records: &[Rec<'_>]) -> Vec<(u64, u64)> {
         if let Some(m) = marks.get_mut(root) {
             *m = Mark::Open;
         }
-        let mut stack: Vec<(usize, usize)> = vec![(root, 0)];
+        stack.push((root, 0));
         while let Some((i, j)) = stack.pop() {
             if let Some(q) = records.get(i).and_then(|r| r.premise(j)) {
                 stack.push((i, j.saturating_add(1)));
-                let Some(k) = at(&q) else {
+                let Some(k) = finder.position(&q) else {
                     continue;
                 };
                 match marks.get(k) {

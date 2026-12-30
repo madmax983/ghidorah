@@ -3,8 +3,8 @@ use ghidorah_db::{FactKey, Program};
 use ghidorah_loader::{LoadOpts, load};
 use ghidorah_testkit::elf::{ElfBuilder, Loc, Section};
 
-use super::order;
 use super::whys::Whys;
+use super::{Finder, order};
 use crate::why::{Rule, Why};
 
 fn program() -> Program {
@@ -87,4 +87,35 @@ fn order_walks_compact_records() {
         order(&program(), &records),
         vec![(2, 0b1), (1, 0b1), (0, 0), (3, 0)]
     );
+}
+
+/// The finder gives the position of a binary search after each other search, for keys in and
+/// out of the records.
+#[test]
+fn finder_agrees_with_a_binary_search() {
+    use ghidorah_base::{Address, FuncId};
+
+    let func = |at: u64| FactKey::Func(FuncId(Address::ram(at)));
+    let mut whys = Whys::default();
+    for at in [0x10, 0x12, 0x20, 0x22] {
+        whys.insert_unit(at, at & 0xf0);
+    }
+    for at in [0x10, 0x20] {
+        whys.insert(func(at), Why::new(Rule::CallTarget, vec![]));
+    }
+    let records = whys.records();
+    let keys = [0x0, 0x10, 0x12, 0x20, 0x22, 0x30]
+        .into_iter()
+        .flat_map(|at| [unit(at), func(at)])
+        .collect::<Vec<_>>();
+    let search = |key: &FactKey| records.binary_search_by(|r| r.cmp_key(key)).ok();
+    assert_eq!(keys.iter().filter_map(search).count(), records.len());
+    for first in &keys {
+        for second in &keys {
+            let mut finder = Finder::new(&records);
+            assert_eq!(finder.position(first), search(first));
+            assert_eq!(finder.position(second), search(second));
+        }
+    }
+    assert_eq!(Finder::new(&[]).position(&unit(0x10)), None);
 }
