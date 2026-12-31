@@ -26,7 +26,7 @@ use std::thread;
 
 use ghidorah_base::Clock;
 use ghidorah_json::{Object, Value};
-use ghidorah_tools::content::{result_chars, tool_result};
+use ghidorah_tools::content::into_sized_result;
 use ghidorah_tools::{ContentMode, dispatch};
 
 use crate::backend::Backend;
@@ -265,15 +265,13 @@ impl<B: Backend> Server<B> {
                 Some(data),
             ));
         }
-        let mut result = tool_result(&json, !ok, self.content);
-        let size = size_report(
-            result_chars(&json, !ok, self.content),
-            self.content.copies(),
-        );
+        let committed = ok && committed(name, &json);
+        let (mut result, chars) = into_sized_result(json, !ok, self.content);
+        let size = size_report(chars, self.content.copies());
         if let Some(object) = result.as_object_mut() {
             object.push("_meta", Value::object([(era::SIZE_KEY, size)]));
         }
-        Ok((result, ok && committed(name, &json)))
+        Ok((result, committed))
     }
 
     /// Classifies and answers one line in order. Gives the output lines.
