@@ -3,7 +3,8 @@
 use ghidorah_base::WarningCode;
 use ghidorah_json::Value;
 use ghidorah_tools::content::{
-    TextSize, chars, cost, escaped_chars, result_chars, sized_result_chars, tool_result,
+    TextSize, chars, cost, escaped_chars, into_sized_result, result_chars, sized_result_chars,
+    tool_result,
 };
 use ghidorah_tools::envelope::{Body, Mutation};
 use ghidorah_tools::{
@@ -154,6 +155,25 @@ fn envelope_sizes_match_written_results() {
                 assert_eq!(
                     sized_result_chars(size, is_error, mode),
                     chars(&text(&result)),
+                    "{mode:?} {is_error}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn into_sized_result_matches_result_and_size() {
+    for envelope in sample_envelopes() {
+        let json = envelope.to_json();
+        for mode in ContentMode::ALL {
+            for is_error in [false, true] {
+                assert_eq!(
+                    into_sized_result(json.clone(), is_error, mode),
+                    (
+                        tool_result(&json, is_error, mode),
+                        result_chars(&json, is_error, mode),
+                    ),
                     "{mode:?} {is_error}"
                 );
             }

@@ -75,12 +75,17 @@ pub fn cost(json: &str, mode: ContentMode) -> u64 {
     }
 }
 
-/// Gives the text block of an envelope: `{ type: "text", text }`.
-fn text_block(envelope: &Value) -> Value {
-    Value::object([
-        ("type", Value::from("text")),
-        ("text", Value::from(ghidorah_json::write(envelope))),
-    ])
+/// Gives the MCP result with the text block `text` and the `structuredContent` `structured`.
+fn mcp_result(text: Option<String>, structured: Option<Value>, is_error: bool) -> Value {
+    let block = text
+        .map(|text| Value::object([("type", Value::from("text")), ("text", Value::String(text))]));
+    let mut out = Object::new();
+    out.push("content", Value::Array(block.into_iter().collect()));
+    if let Some(envelope) = structured {
+        out.push("structuredContent", envelope);
+    }
+    out.push("isError", Value::Bool(is_error));
+    Value::Object(out)
 }
 
 /// Gives the result of one tool call in `mode` for the envelope `envelope`.
@@ -88,18 +93,37 @@ fn text_block(envelope: &Value) -> Value {
 /// `is_error` sets the MCP `isError` member. [`ContentMode::Plain`] gives the envelope itself.
 #[must_use]
 pub fn tool_result(envelope: &Value, is_error: bool, mode: ContentMode) -> Value {
-    let content = match mode {
-        ContentMode::Plain => return envelope.clone(),
-        ContentMode::Structured => Vec::new(),
-        ContentMode::Text | ContentMode::Both => vec![text_block(envelope)],
-    };
-    let mut out = Object::new();
-    out.push("content", Value::Array(content));
-    if mode != ContentMode::Text {
-        out.push("structuredContent", envelope.clone());
+    let text = || Some(ghidorah_json::write(envelope));
+    match mode {
+        ContentMode::Plain => envelope.clone(),
+        ContentMode::Structured => mcp_result(None, Some(envelope.clone()), is_error),
+        ContentMode::Text => mcp_result(text(), None, is_error),
+        ContentMode::Both => mcp_result(text(), Some(envelope.clone()), is_error),
     }
-    out.push("isError", Value::Bool(is_error));
-    Value::Object(out)
+}
+
+/// Gives the result of [`tool_result`] and its size of [`result_chars`].
+///
+/// The function moves the envelope into the result. It writes the text of the envelope at most
+/// one time, and the size comes from that text.
+#[must_use]
+pub fn into_sized_result(envelope: Value, is_error: bool, mode: ContentMode) -> (Value, u64) {
+    let (size, result) = match mode {
+        ContentMode::Plain => (TextSize::of_value(&envelope), envelope),
+        ContentMode::Structured => (
+            TextSize::of_value(&envelope),
+            mcp_result(None, Some(envelope), is_error),
+        ),
+        ContentMode::Text | ContentMode::Both => {
+            let text = ghidorah_json::write(&envelope);
+            let structured = (mode == ContentMode::Both).then_some(envelope);
+            (
+                TextSize::of(&text),
+                mcp_result(Some(text), structured, is_error),
+            )
+        }
+    };
+    (result, sized_result_chars(size, is_error, mode))
 }
 
 /// One open array or object of the walk of [`TextSize::of_value`].
