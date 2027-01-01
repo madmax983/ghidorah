@@ -107,7 +107,9 @@ pub(super) fn intern(rules: &mut Vec<RuleCode>, rule: &RuleCode) -> Option<u16> 
 
 impl PartialEq for WhyStore {
     fn eq(&self, other: &Self) -> bool {
-        self.next == other.next && self.len() == other.len() && self.iter().eq(other.iter())
+        self.next == other.next
+            && self.len() == other.len()
+            && (self.same_maps(other) || self.iter().eq(other.iter()))
     }
 }
 
@@ -164,6 +166,17 @@ impl WhyStore {
             a: general.peekable(),
             b: slims.peekable(),
         }
+    }
+
+    /// Tells if both stores keep the same maps and the same rule list.
+    ///
+    /// Such stores have the same records. Equal records can also have different rule lists,
+    /// so `false` does not show a difference. The test makes no record, so it does not allocate.
+    fn same_maps(&self, other: &Self) -> bool {
+        self.rules == other.rules
+            && self.units == other.units
+            && self.refs == other.refs
+            && self.map == other.map
     }
 
     /// Gives the compact value of `key`.

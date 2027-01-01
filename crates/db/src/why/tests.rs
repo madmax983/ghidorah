@@ -204,6 +204,46 @@ fn compact_records_read_back_as_inserted() {
 }
 
 #[test]
+fn equality_reads_the_records_and_not_their_layout() {
+    let store = |rows: Vec<(FactKey, u64, Why)>| {
+        let mut store = WhyStore::default();
+        for (k, o, w) in rows {
+            store.insert_at(k, o, w).unwrap();
+        }
+        store
+    };
+    let base = store(mixed());
+    assert_eq!(base, base.clone());
+    // The same records in a store with one more rule code in its list.
+    let mut extra = store(vec![(
+        FactKey::CodeUnit(0x10),
+        0,
+        why("R_UNUSED", vec![func(0x10)]),
+    )]);
+    extra.extend_at(mixed()).unwrap();
+    assert!(
+        format!("{extra:?}").contains("R_UNUSED"),
+        "the layouts differ"
+    );
+    assert_eq!(base, extra);
+    // One other order, rule or premise in a record of each shape is a difference.
+    for i in 0..mixed().len() {
+        let mut order = mixed();
+        order[i].1 += 1;
+        order.push((FactKey::Entry(0x99), 20, why("R_INPUT", Vec::new())));
+        let mut same = mixed();
+        same.push((FactKey::Entry(0x99), 20, why("R_INPUT", Vec::new())));
+        assert_ne!(store(order), store(same), "order of row {i}");
+        let mut rule = mixed();
+        rule[i].2.rule = RuleCode::new("R_CHANGED").unwrap();
+        assert_ne!(store(rule), base, "rule of row {i}");
+        let mut premise = mixed();
+        premise[i].2.premises = vec![func(0x77)];
+        assert_ne!(store(premise), base, "premise of row {i}");
+    }
+}
+
+#[test]
 fn a_key_moves_between_the_compact_and_the_general_map() {
     let mut store = WhyStore::default();
     let unit = FactKey::CodeUnit(0x10);
