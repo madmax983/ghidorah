@@ -174,6 +174,18 @@ fn kept_bytes(n: u64) -> (Program, usize, usize) {
     (program, set.retained_bytes, work)
 }
 
+/// A compare of two equal analysis sets allocates nothing. The compare made the full record
+/// of each compact why-record, with its premise list, on both sides.
+#[test]
+fn regress_compare_of_equal_sets_allocates_nothing() {
+    let (program, _, _) = kept_bytes(500);
+    let copy = program.analysis().clone();
+    assert!(copy.why().len() > 1_000, "the set has compact records");
+    let (same, stats) = ALLOC.measure(|| copy == *program.analysis());
+    assert!(same, "a copy is equal");
+    assert_eq!(stats.allocations, 0, "the compare makes no record");
+}
+
 /// The work state keeps the owner of each code unit, not its why-record. The record of a
 /// unit is always `R_DISASM_FLOW` with the owner function, so the publish step makes it.
 /// A copy in each unit kept 459 bytes of work state for each unit; now 344.
