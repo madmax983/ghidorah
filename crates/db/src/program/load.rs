@@ -264,7 +264,7 @@ pub(super) fn from_binary(
         let _ = base.symbols.add(c.addr, c.name, c.kind, &origin);
     }
     Ok(Program {
-        binary,
+        binary: Arc::new(binary),
         mem,
         meta,
         imports,

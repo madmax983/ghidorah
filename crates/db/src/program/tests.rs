@@ -228,6 +228,17 @@ fn from_binary_gives_imported_symbols_and_imports() {
 }
 
 #[test]
+fn regress_clone_shares_the_binary_model() {
+    let p = program("hello.gcc-O2.stripped");
+    let copy = p.clone();
+    assert_eq!(copy.binary(), p.binary());
+    assert!(
+        std::ptr::eq(copy.binary(), p.binary()),
+        "a clone of a program copies no binary model"
+    );
+}
+
+#[test]
 fn layers_route_writes_by_source() {
     let mut p = program("hello.gcc-O2.stripped");
     assert_eq!(

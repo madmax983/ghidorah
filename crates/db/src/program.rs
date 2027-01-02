@@ -201,7 +201,8 @@ impl std::error::Error for ProgramError {}
 /// One program: plain owned data. The Tx guard is the only public write path.
 #[derive(Debug, Clone)]
 pub struct Program {
-    binary: Binary,
+    /// No write changes the binary model, so the clones of a program share it.
+    binary: Arc<Binary>,
     mem: MemoryMap,
     meta: BinaryMeta,
     imports: BTreeMap<ImportId, ImportRow>,
@@ -240,8 +241,8 @@ impl Program {
 
     /// Gives the binary model.
     #[must_use]
-    pub const fn binary(&self) -> &Binary {
-        &self.binary
+    pub fn binary(&self) -> &Binary {
+        self.binary.as_ref()
     }
 
     /// Gives the memory map.
